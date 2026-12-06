@@ -307,6 +307,9 @@ fn folder_limits_follow_links_and_refuse_dot_dot() {
         root.join("../outside/secret.csv"),
         root.join("../outside/new.svg"),
         root.join("nope/../../outside/new.svg"),
+        // Unix cannot open a path through a folder that does not exist; Windows removes
+        // "nope/.." before resolving and opens root/in.csv, which is inside (checked below).
+        #[cfg(unix)]
         root.join("nope/../in.csv"),
     ] {
         let e = ok(p.clone(), Access::Write).unwrap_err();
@@ -315,6 +318,8 @@ fn folder_limits_follow_links_and_refuse_dot_dot() {
             "{e}"
         );
     }
+    #[cfg(windows)]
+    ok(root.join("nope/../in.csv"), Access::Read).unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;
