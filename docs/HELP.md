@@ -2031,6 +2031,7 @@ from a quick menu.
 - The inspector pins the selected object's most-used settings, including plot-family controls, axis ranges and text styling. Search opens matching sections, and section choices are remembered across sessions. Notes expose their name and Markdown content, and canvas frames expose their position and size. Help and MCP expose the same priorities.
 
 ### Fixed
+- CIF crystal structures with Windows (CRLF), old Mac (CR) or mixed line ends now read like any other.
 - The automatic update on Windows unpacks the new version with .NET directly; Expand-Archive failed on some Windows installations.
 
 ### Development
