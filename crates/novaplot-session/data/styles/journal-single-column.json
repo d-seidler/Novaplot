@@ -1,0 +1,205 @@
+{
+  "name": "Journal: single column",
+  "entries": [
+    {
+      "path": "page",
+      "type": "Page",
+      "key": "width",
+      "value": {
+        "Float": 89.0
+      }
+    },
+    {
+      "path": "page",
+      "type": "Page",
+      "key": "height",
+      "value": {
+        "Float": 70.0
+      }
+    },
+    {
+      "path": "title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/line",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/labels/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/left/line",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/left/labels/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/left/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/left/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/left/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/top/line",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/top/labels/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/top/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/top/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/top/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/right/line",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/right/labels/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/right/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    },
+    {
+      "path": "layer:0/axes/right/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/axes/right/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/legend/frame",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 0.75
+      }
+    },
+    {
+      "path": "layer:0/legend/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 8.0
+      }
+    }
+  ]
+}

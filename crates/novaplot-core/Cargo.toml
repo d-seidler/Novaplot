@@ -1,0 +1,20 @@
+[package]
+name = "novaplot-core"
+description = "Data model, commands, undo/redo, dependency graph, project I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+novaplot-data.workspace = true
+novaplot-expr.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

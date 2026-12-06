@@ -1,0 +1,26 @@
+[package]
+name = "novaplot-data"
+description = "Columnar typed data store, masks, matrices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+## Conversion to and from Apache Arrow arrays (used by novaplot-io and the project file).
+arrow = ["dep:arrow-array", "dep:arrow-schema", "dep:arrow-buffer"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+arrow-array = { workspace = true, optional = true }
+arrow-schema = { workspace = true, optional = true }
+arrow-buffer = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

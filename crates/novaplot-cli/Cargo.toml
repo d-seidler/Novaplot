@@ -1,0 +1,21 @@
+[package]
+name = "novaplot-cli"
+description = "Headless command-line interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "novaplot-cli"
+path = "src/main.rs"
+
+[dependencies]
+novaplot-core.workspace = true
+novaplot-io.workspace = true
+novaplot-plot.workspace = true
+novaplot-render.workspace = true
+novaplot-script.workspace = true
+
+[lints]
+workspace = true

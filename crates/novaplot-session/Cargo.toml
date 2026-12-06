@@ -1,0 +1,34 @@
+[package]
+name = "novaplot-session"
+description = "Application logic without UI: project, undo, selection and all model operations (shared by GUI and MCP)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+novaplot-core.workspace = true
+novaplot-text.workspace = true
+novaplot-data = { workspace = true, features = ["arrow"] }
+novaplot-plot.workspace = true
+novaplot-render.workspace = true
+novaplot-io.workspace = true
+novaplot-expr.workspace = true
+novaplot-analysis.workspace = true
+
+arrow-array.workspace = true
+arrow-schema.workspace = true
+arrow-ipc.workspace = true
+zip.workspace = true
+uuid.workspace = true
+serde.workspace = true
+# Exact f64 parsing: without it, numbers in the project manifest can change in the last bit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

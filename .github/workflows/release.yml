@@ -1,0 +1,172 @@
+name: Release
+# Builds Novaplot for macOS (universal: Apple Silicon and Intel), Windows and Linux and publishes
+# them as a GitHub release. Start it by pushing a version tag that matches the version in
+# Cargo.toml:
+#   git tag v0.1.0 && git push origin v0.1.0
+# or from the Actions tab (Release → Run workflow) with an existing tag. The file names carry
+# no version, so https://github.com/<repo>/releases/latest/download/<file> (linked from the
+# README) always gives the newest release. The release text is the newest section of
+# CHANGELOG.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and publish (e.g. v0.1.0)"
+        required: true
+permissions:
+  contents: write
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  CARGO_INCREMENTAL: "0"
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos
+          - os: windows-latest
+            name: windows
+          # The oldest supported Ubuntu, so the binary also runs on older glibc.
+          - os: ubuntu-22.04
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Version must match the tag
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match version $VERSION in Cargo.toml"
+            exit 1
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - name: Build (macOS, universal app)
+        if: matrix.name == 'macos'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          export NOVAPLOT_GIT_COMMIT=$COMMIT
+          cargo build --release --locked -p novaplot --target aarch64-apple-darwin
+          cargo build --release --locked -p novaplot --target x86_64-apple-darwin
+          APP=out/Novaplot.app
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          lipo -create -output "$APP/Contents/MacOS/novaplot" \
+            target/aarch64-apple-darwin/release/novaplot target/x86_64-apple-darwin/release/novaplot
+          cp scripts/macos/Novaplot.icns "$APP/Contents/Resources/Novaplot.icns"
+          sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$COMMIT/g" scripts/macos/Info.plist \
+            > "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p upload
+          # ditto keeps the bundle intact (symlinks, signature) inside the zip.
+          ditto -c -k --keepParent "$APP" upload/Novaplot-macos-universal.zip
+
+      - name: Build (Windows)
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          NOVAPLOT_GIT_COMMIT=$COMMIT cargo build --release --locked -p novaplot
+          mkdir -p upload
+          7z a upload/Novaplot-windows-x64.zip ./target/release/novaplot.exe
+
+      - name: Build (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          NOVAPLOT_GIT_COMMIT=$COMMIT cargo build --release --locked -p novaplot
+          mkdir -p upload
+          tar -czf upload/Novaplot-linux-x64.tar.gz -C target/release novaplot
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: upload/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: upload
+          merge-multiple: true
+      - name: Release notes from CHANGELOG.md
+        run: |
+          {
+            echo "## Download"
+            echo
+            echo "| System | File |"
+            echo "|---|---|"
+            for f in upload/*; do
+              n=$(basename "$f")
+              case "$n" in
+                *macos*) sys="macOS 11+ (Apple Silicon and Intel)" ;;
+                *windows*) sys="Windows 10/11 (64 bit)" ;;
+                *linux*) sys="Linux (x86-64)" ;;
+              esac
+              echo "| $sys | [$n](https://github.com/${{ github.repository }}/releases/download/$TAG/$n) |"
+            done
+            echo
+            echo "**macOS:** unzip, move Novaplot.app to Applications, then open it once with"
+            echo "right-click › Open (the app is not notarised). If macOS says it is damaged, run"
+            echo '`xattr -dr com.apple.quarantine /Applications/Novaplot.app` in Terminal.'
+            echo
+            echo "**Windows:** unzip and start novaplot.exe. If SmartScreen warns, choose"
+            echo "More info › Run anyway (the program is not signed)."
+            echo
+            echo '**Linux:** unpack and run `./novaplot`.'
+            echo
+            # The tagged section of the changelog, cut at
+            # whole entries well below GitHub's limit of 125 000 characters for release notes.
+            awk -v version="${TAG#v}" -v url="https://github.com/${{ github.repository }}/blob/$TAG/CHANGELOG.md" '
+              /^## /{if (found) exit; found = ($2 == version)} !found{next}
+              { len += length($0) + 1 }
+              len > 60000 && /^(- |#)/ { print "\n… and more: see the [full changelog](" url ")."; exit }
+              { print }' CHANGELOG.md | sed '1s/^## /## Changes in /' > changes.md
+            test -s changes.md
+            cat changes.md
+          } > notes.md
+          cat notes.md
+      # The app's update check reads latest.json from the newest release of this repository
+      # (releases/latest/download/latest.json): version, notes and, per system, the download
+      # URL, size and SHA-256 of the archive.
+      - name: Update manifest (latest.json)
+        run: |
+          VERSION=${TAG#v}
+          for pair in macos:Novaplot-macos-universal.zip windows:Novaplot-windows-x64.zip linux:Novaplot-linux-x64.tar.gz; do
+            name=${pair#*:}
+            digest=$(shasum -a 256 "upload/$name")
+            jq -n --arg os "${pair%%:*}" --arg sha "${digest%% *}" --argjson size "$(stat -c %s "upload/$name")" \
+              --arg url "https://github.com/${{ github.repository }}/releases/download/$TAG/$name" \
+              '{($os): {url: $url, sha256: $sha, size: $size}}'
+          done > assets.json
+          jq -s --arg v "$VERSION" --arg u "https://github.com/${{ github.repository }}/releases/tag/$TAG" \
+            --rawfile notes changes.md '{version: $v, url: $u, notes: $notes, assets: add}' assets.json > upload/latest.json
+          cat upload/latest.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" upload/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" upload/* --title "Novaplot ${TAG#v}" --notes-file notes.md --latest
+          fi

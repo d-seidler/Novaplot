@@ -1,0 +1,28 @@
+[package]
+name = "novaplot-render"
+description = "Scene backends: GPU, SVG, PDF, raster"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["pdf"]
+# Vector PDF export (own writer in `pdf.rs`, no extra dependency).
+pdf = []
+
+[dependencies]
+vello_cpu = { version = "0.3.0", default-features = false, features = ["std", "png", "u8_pipeline"] }
+kurbo = "0.13"
+peniko = "0.6"
+png = "0.18"
+base64 = "0.22"
+thiserror.workspace = true
+
+[dev-dependencies]
+lopdf = { version = "0.46.0", default-features = false }
+resvg = "0.48"
+usvg.workspace = true
+
+[lints]
+workspace = true

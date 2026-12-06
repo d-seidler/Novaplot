@@ -1,0 +1,12 @@
+{
+  "visible": true,
+  "position": "Free",
+  "horizontal": true,
+  "offset_x": 36.0,
+  "offset_y": -12.0,
+  "length": 96.0,
+  "width": 8.0,
+  "show_ticks": false,
+  "title": "Intensity",
+  "number_format": "Scientific"
+}

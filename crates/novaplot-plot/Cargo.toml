@@ -1,0 +1,21 @@
+[package]
+name = "novaplot-plot"
+description = "Plot model to scene: layout, axes, ticks, legends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+novaplot-core.workspace = true
+novaplot-data.workspace = true
+novaplot-expr.workspace = true
+novaplot-text.workspace = true
+novaplot-render.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

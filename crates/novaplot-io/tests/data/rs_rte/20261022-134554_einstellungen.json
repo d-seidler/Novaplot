@@ -1,0 +1,116 @@
+{
+  "idn": "Rohde&Schwarz,RTE,1317.2500k24/000000,2.33.1.0",
+  "running": true,
+  "timebase": {
+    "scale": 0.040986,
+    "position": -0.00716,
+    "reference_pct": 50.0,
+    "sample_rate": 100000.0,
+    "record_length": 40986,
+    "acq_count": 16,
+    "hd": null
+  },
+  "trigger": {
+    "mode": "AUTO",
+    "type": "EDGE",
+    "source": "CHAN1",
+    "level": -0.023,
+    "slope": "POS",
+    "holdoff_mode": "OFF"
+  },
+  "channels": [
+    {
+      "channel": 1,
+      "on": true,
+      "scale": 0.005,
+      "offset": 0.0,
+      "position": 0.0,
+      "coupling": "AC",
+      "bandwidth": "B20",
+      "arithmetic": "OFF"
+    },
+    {
+      "channel": 2,
+      "on": false,
+      "scale": 0.4,
+      "offset": -0.038,
+      "position": 0.0,
+      "coupling": "DCL",
+      "bandwidth": "B20",
+      "arithmetic": "OFF"
+    },
+    {
+      "channel": 3,
+      "on": false,
+      "scale": 0.05,
+      "offset": 0.0,
+      "position": 0.0,
+      "coupling": "DCL",
+      "bandwidth": "FULL",
+      "arithmetic": "OFF"
+    },
+    {
+      "channel": 4,
+      "on": false,
+      "scale": 0.05,
+      "offset": 0.0,
+      "position": 0.0,
+      "coupling": "DCL",
+      "bandwidth": "FULL",
+      "arithmetic": "OFF"
+    }
+  ],
+  "math_on": [
+    1
+  ],
+  "maths": [
+    {
+      "math": 1,
+      "on": true,
+      "expr": "FFTmag(Ch1)",
+      "fft": {
+        "start": 0.0,
+        "stop": 4000.0,
+        "rbw": 4.0,
+        "window": "HAMM"
+      }
+    },
+    {
+      "math": 2,
+      "on": false,
+      "expr": "FFTmag(Ch2)"
+    },
+    {
+      "math": 3,
+      "on": false,
+      "expr": "FFTmag(Ch1)"
+    },
+    {
+      "math": 4,
+      "on": false,
+      "expr": "FFTmag(Ch1)"
+    }
+  ],
+  "measurement_slots": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": false,
+    "5": false,
+    "6": false,
+    "7": false,
+    "8": false,
+    "10": false
+  },
+  "measurements": [],
+  "cursors": [
+    {
+      "cursor": 1,
+      "on": false
+    },
+    {
+      "cursor": 2,
+      "on": false
+    }
+  ]
+}

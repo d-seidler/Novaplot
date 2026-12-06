@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3a79890d72986bd31a88f8d6bb6b7529c7474949e1b5b0a859f4a2712e5f9fcd # shrinks to e = Expr { kind: Unary { op: Neg, operand: Expr { kind: Binary { op: Mul, lhs: Expr { kind: Number(0.0), span: Span { start: 0, end: 0 } }, rhs: Expr { kind: Binary { op: Mul, lhs: Expr { kind: Number(0.0), span: Span { start: 0, end: 0 } }, rhs: Expr { kind: Number(0.0), span: Span { start: 0, end: 0 } } }, span: Span { start: 0, end: 0 } } }, span: Span { start: 0, end: 0 } } }, span: Span { start: 0, end: 0 } }

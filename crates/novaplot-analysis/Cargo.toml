@@ -1,0 +1,23 @@
+[package]
+name = "novaplot-analysis"
+description = "Fitting, statistics, signal processing, peaks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Dense linear algebra (pure Rust). Only the dense decompositions are needed.
+faer = { version = "0.24.4", default-features = false, features = ["std", "linalg"] }
+# Student-t quantiles for confidence/prediction bands.
+statrs = { version = "0.19.1", default-features = false, features = ["std"] }
+realfft.workspace = true
+rustfft.workspace = true
+novaplot-core.workspace = true
+novaplot-data.workspace = true
+# User-defined fit functions (formula parser, evaluator, forward-mode derivatives); the
+# library tests also check that the library formulas evaluate like the compiled models.
+novaplot-expr.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "novaplot-io"
+description = "Data format importers and exporters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+novaplot-data.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Spreadsheet read/write, pure Rust (MIT / MIT OR Apache-2.0); default features are empty.
+calamine = { version = "0.39", default-features = false }
+rust_xlsxwriter = { version = "0.101", default-features = false }
+# Arrow IPC / Parquet import and export (WP-407); zip for Office files (WP-212).
+arrow-array.workspace = true
+arrow-schema.workspace = true
+arrow-ipc.workspace = true
+parquet.workspace = true
+zip.workspace = true
+flate2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

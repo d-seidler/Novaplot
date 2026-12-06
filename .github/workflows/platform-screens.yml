@@ -1,0 +1,78 @@
+name: Platform screenshots
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/novaplot-gui/**"
+      - "crates/novaplot-render/**"
+      - ".github/workflows/platform-screens.yml"
+concurrency:
+  group: platform-screens-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screenshots:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      # Screenshot builds do not need release packaging's whole-program optimisation.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p novaplot
+      # eframe uses glow. The hosted Windows VM needs a software OpenGL driver.
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-mesa
+      - name: Load Mesa alongside the Windows executable
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          driver=$(find "$MINGW_PREFIX" -iname opengl32.dll -print -quit)
+          cp "$driver" target/release/opengl32.dll
+          cygpath -w "$(dirname "$driver")" >> "$GITHUB_PATH"
+          cygpath -w "$MINGW_PREFIX/bin" >> "$GITHUB_PATH"
+      - name: Capture main views
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+
+          windows = os.name == "nt"
+          binary = Path("target/release") / ("novaplot.exe" if windows else "novaplot")
+          command = [] if windows else ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24"]
+          command.append(str(binary.resolve()))
+          output = Path("screenshots")
+          output.mkdir()
+          for name, options in [
+              ("canvas", {}),
+              ("graph", {"NOVAPLOT_PRESENT": "1"}),
+              ("worksheet", {"NOVAPLOT_TAB": "sheet"}),
+              ("help", {"NOVAPLOT_TAB": "help"}),
+              ("plot_setup", {"NOVAPLOT_TAB": "plot_setup"}),
+              ("preferences", {"NOVAPLOT_TAB": "preferences"}),
+          ]:
+              image = output / f"{name}.png"
+              env = {**os.environ, **options, "NOVAPLOT_SCREENSHOT": str(image.resolve())}
+              if not windows:
+                  env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+              print(f"Capturing {image}", flush=True)
+              subprocess.run(command, env=env, check=True, timeout=60)
+              if not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                  raise ValueError(f"Invalid PNG: {image}")
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: platform-screens-${{ matrix.os }}
+          path: screenshots/*.png
+          if-no-files-found: error
+          retention-days: 7

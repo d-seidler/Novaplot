@@ -1,0 +1,32 @@
+[package]
+name = "novaplot-gui"
+description = "egui desktop application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+novaplot-core.workspace = true
+novaplot-text.workspace = true
+novaplot-data.workspace = true
+novaplot-plot.workspace = true
+novaplot-render.workspace = true
+novaplot-session.workspace = true
+novaplot-expr.workspace = true
+arboard.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+novaplot-io.workspace = true
+# `preserve_order`: other programs' config files keep their key order when we add our entry.
+serde_json = { workspace = true, features = ["preserve_order"] }
+egui = "0.36"
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+egui_dock = "0.21"
+# Icon font (Phosphor, MIT) with its glyph names; the crate is MIT OR Apache-2.0.
+egui-phosphor = "0.14"
+png = "0.18"
+rfd = "0.17"
+
+[lints]
+workspace = true

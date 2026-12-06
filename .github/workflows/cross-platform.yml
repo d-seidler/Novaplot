@@ -1,0 +1,47 @@
+name: Cross-platform projects
+# Projects must move between systems without loss (issue #20): the project round trip
+# and headless GUI platform checks run on macOS and Windows. The main CI runs both on Linux.
+on:
+  pull_request:
+    paths:
+      - "crates/novaplot-gui/**"
+      - "crates/novaplot-session/**"
+      - "crates/novaplot-data/**"
+      - "crates/novaplot-plot/**"
+      - "crates/novaplot-core/**"
+      - ".github/workflows/cross-platform.yml"
+  workflow_dispatch:
+concurrency:
+  group: cross-platform-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+jobs:
+  round-trip:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p novaplot-session --test cross_platform --locked
+      - run: cargo test -p novaplot-gui --lib --locked -- platform_checks open_dialog_offers_projects_and_data_files
+  updater:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      NOVAPLOT_UPDATER_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p novaplot-gui --test updater_e2e --locked

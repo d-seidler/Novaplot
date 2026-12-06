@@ -1,0 +1,12 @@
+{
+  "function": "Line",
+  "mode": "single",
+  "plots": [[0, 0]],
+  "params": [
+    { "initial": 1.0, "fixed": true },
+    { "initial": 4.0, "lower": 0.0, "upper": 3.0 }
+  ],
+  "curve_plot": true,
+  "residuals": true,
+  "fitted": [1.0, 2.12]
+}

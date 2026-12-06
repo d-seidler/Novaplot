@@ -1,0 +1,20 @@
+[package]
+name = "novaplot-text"
+description = "Rich text and math layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Bundled DejaVu Sans font data (Bitstream Vera / public-domain licence, see assets/LICENSE-DejaVu.txt).
+dejavu = "2.37"
+kurbo = "0.13"
+# No "system" feature: fonts come only from the bundled data, so layout is deterministic.
+parley = { version = "0.12", default-features = false, features = ["std"] }
+# Same version parley 0.12 uses internally, so there is only one copy in the tree.
+skrifa = "0.44"
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,343 @@
+note.bold	Ctrl/⌘+B
+note.italic	Ctrl/⌘+I
+note.strike	
+note.code	
+note.heading_1	
+note.heading_2	
+note.heading_3	
+note.paragraph	
+note.bullets	
+note.numbers	
+note.checklist	
+note.quote	
+note.code_block	
+note.rule	
+note.inline_equation	Ctrl/⌘+M
+note.display_equation	
+note.link	Ctrl/⌘+K
+note.color	
+note.smaller	
+note.larger	
+note.size	
+note.highlight	
+note.clear	
+note.align_left	
+note.align_center	
+note.align_right	
+file.new	Ctrl/⌘+N
+file.open	Ctrl/⌘+O
+file.open_new_window	Ctrl/⌘+Shift+O
+file.save	Ctrl/⌘+S
+file.save_as	Ctrl/⌘+Shift+S
+file.start	
+file.new_from_template	
+file.save_template	
+file.import	Ctrl/⌘+I
+file.import_again	
+file.export	Ctrl/⌘+E
+file.export_all	Ctrl/⌘+Shift+E
+file.send_pptx	
+file.send_docx	
+file.export_data	
+file.quit	Ctrl/⌘+Q
+edit.undo	Ctrl/⌘+Z
+edit.redo	Ctrl/⌘+Shift+Z or Ctrl/⌘+Y
+edit.delete	Delete or Backspace
+edit.duplicate	Ctrl/⌘+D
+edit.move_to_folder	
+edit.copy_format	Ctrl/⌘+Shift+C
+edit.paste_format	Ctrl/⌘+Shift+V
+edit.copy_plot	
+edit.paste_plot	
+edit.copy_graph	
+edit.copy_object	
+edit.paste_object	
+edit.copy_html	
+edit.preferences	Ctrl/⌘+,
+edit.select_curve_here	
+edit.select_parent	Escape
+edit.select_same_kind	
+edit.select_same_style	
+edit.select_same_data	
+view.palette	Ctrl/⌘+K or Ctrl/⌘+Shift+P
+view.format	Ctrl/⌘+1
+view.properties	Alt/Option+Enter
+view.project_panel	Ctrl/⌘+B
+view.inspector	Ctrl/⌘+Alt/Option+B
+view.history_panel	
+view.results_panel	
+view.console	Ctrl/⌘+J
+view.split	
+view.reset_layout	
+view.zoom_fit	Ctrl/⌘+0
+view.zoom_in	Ctrl/⌘++ or Ctrl/⌘+=
+view.zoom_out	Ctrl/⌘+−
+view.wheel_zooms_data	
+view.presentation	F5
+view.present_new_window	
+view.theme	
+view.data_reader	Ctrl/⌘+Shift+D
+view.cursors	Ctrl/⌘+Shift+K
+view.select_points	
+view.close_tab	Ctrl/⌘+W
+view.close_other_tabs	
+view.maximize_frame	
+view.back	Alt/Option+⏴
+view.forward	Alt/Option+⏵
+view.next_tab	Ctrl+Tab
+view.previous_tab	Ctrl+Shift+Tab
+view.rename_tab	
+view.duplicate_tab	
+view.zoom_to_fit_all	
+view.zoom_to_selection	
+view.zoom_100	
+view.minimap	
+view.cascade	
+view.tile_horizontal	
+view.tile_vertical	
+view.arrange_by_type	
+view.show_all_in_folder	
+view.open_beside	
+view.show_on_canvas	
+view.maximise_in_folder	
+view.align_frames_left	
+view.align_frames_top	
+view.distribute_frames_horizontally	
+view.distribute_frames_vertically	
+window.new	
+window.move_to_new	
+window.dock_back	
+window.minimize	Ctrl/⌘+M
+window.next	Ctrl/⌘+` or Ctrl+F6
+window.close	Ctrl/⌘+Shift+W
+view.show_in_folder	
+view.remove_from_folder	
+view.unlink	
+view.go_to_home_folder	
+view.show_dependents	
+view.show_sources_here	
+plot.go_to_data	
+column.show_plots	
+view.focus_layer	
+view.next_panel	PageDown
+view.previous_panel	PageUp
+view.show_whole_page	
+view.emphasis	E
+column.set_values	Ctrl/⌘+Shift+F
+column.rename	
+column.add	Ctrl/⌘+Alt/Option+N
+column.delete	
+sheet.add	Ctrl/⌘+Shift+T
+sheet.duplicate	
+sheet.copy	
+sheet.paste	
+column.recalculate	F9
+column.mask	
+column.unmask	
+rows.mask	
+rows.unmask	
+rows.copy	
+rows.new_sheet	
+column.cut	
+column.copy	
+column.copy_with_headers	Ctrl/⌘+Alt/Option+C
+column.copy_header_short_name	
+column.copy_header_long_name	
+column.copy_header_units	
+column.copy_header_comments	
+column.paste	
+column.paste_values	Ctrl/⌘+Alt/Option+V
+column.find	Ctrl/⌘+F
+column.replace	Ctrl/⌘+Alt/Option+F
+column.go_to_row	Ctrl/⌘+Alt/Option+G
+cell.edit	
+cell.clear	
+column.fill_down	Ctrl/⌘+D
+column.fill_row_numbers	
+column.fill_linear	
+column.fill_uniform	
+column.fill_normal	
+column.role_x	
+column.role_y	
+column.role_z	
+column.role_x_err	
+column.role_y_err	
+column.role_label	
+column.role_group	
+column.role_ignore	
+column.insert_cells	Ctrl/⌘++ or Ctrl/⌘+=
+column.delete_cells	Ctrl/⌘+−
+column.select_rows	Shift+Space
+column.select_columns	Ctrl+Space
+worksheet.sort_ascending	
+worksheet.sort_descending	
+worksheet.filter	Ctrl/⌘+Alt/Option+L
+worksheet.clear_filters	
+worksheet.stack	
+worksheet.unstack	
+worksheet.transpose	
+worksheet.pivot	Ctrl/⌘+Alt/Option+K
+worksheet.merge	
+worksheet.reduce_rows	
+worksheet.remove_duplicates	
+column.number_format	
+column.set_digits	
+column.convert_units	
+column.hide	
+column.show_all	
+sheet.freeze_panes	
+sheet.freeze_header_rows_only	
+sheet.unfreeze_panes	
+graph.new	Ctrl/⌘+G
+graph.clone_with_data	
+book.clone_with_data	
+book.reload	Ctrl/⌘+Shift+R
+book.replace_source	
+book.watch_source	
+graph.new_workbook	Ctrl/⌘+Shift+N
+file.new_note	
+file.new_folder	
+graph.add_plot	Ctrl/⌘+Shift+A
+graph.add_layer	Ctrl/⌘+Shift+L
+plot.add_inset	
+plot.find_pole	
+graph.add_right_y	Ctrl/⌘+Alt/Option+Y
+graph.add_panel	
+graph.stack_panels	
+graph.swap_panels	
+graph.fit_layers	
+format.apply_style	
+format.apply_style_all	
+format.save_style	
+format.delete_style	
+format.scale_fonts	
+format.scale_lines	
+format.save_default_style	
+format.clear_default_style	
+format.follow_data	
+graph.panels_2x1	
+graph.panels_1x2	
+graph.panels_2x2	
+graph.panels_3x1	
+axis.add_break	
+axis.add_tick_row	
+graph.add_text	T
+color_bar.reverse	
+color_bar.auto	
+color_bar.log	
+color_bar.ticks	
+color_bar.hide	
+graph.legend	Ctrl/⌘+L
+view.mini_toolbar_reset	
+view.mini_toolbar_dock	
+graph.grid	Ctrl/⌘+Shift+G
+graph.rescale	Ctrl/⌘+R
+annotate.select	
+annotate.text	Alt/Option+T
+annotate.arrow	Alt/Option+A
+annotate.line	Alt/Option+L
+annotate.rectangle	Alt/Option+R
+annotate.ellipse	Alt/Option+E
+annotate.bracket	Alt/Option+K
+annotate.dimension	Alt/Option+M
+annotate.zoom	Alt/Option+Z
+graph.bring_to_front	Ctrl/⌘+Shift+]
+graph.send_to_back	Ctrl/⌘+Shift+[
+graph.bring_forward	Ctrl/⌘+]
+graph.send_backward	Ctrl/⌘+[
+graph.group	
+graph.ungroup	
+graph.align_left	
+graph.align_center	
+graph.align_right	
+graph.align_top	
+graph.align_middle	
+graph.align_bottom	
+graph.distribute_horizontally	
+graph.distribute_vertically	
+annotate.pan	Alt/Option+H
+plot.line	Alt/Option+1
+plot.scatter	Alt/Option+2
+plot.line_symbol	Alt/Option+3
+plot.column	Alt/Option+4
+plot.area	Alt/Option+5
+plot.setup	Ctrl/⌘+Alt/Option+P
+plot.smart	Ctrl/⌘+Alt/Option+Q
+plot.sheet_line	
+plot.sheet_scatter	
+plot.sheet_line_symbol	
+plot.sheet_column	
+plot.sheet_area	
+plot.sheet_histogram	
+plot.sheet_box	
+plot.sheet_violin	
+plot.sheet_strip	
+plot.sheet_qq	
+plot.sheet_ecdf	
+plot.sheet_double_y	
+plot.layer_contents	
+analysis.fit	Ctrl/⌘+Shift+Y
+analysis.stats_columns	
+analysis.curve_statistics	
+analysis.smooth	
+analysis.fit_workbench	
+analysis.fit_copy_text	
+analysis.fit_copy_tsv	
+analysis.fit_copy_latex	
+analysis.fit_result_box	
+analysis.fit_layer	
+analysis.fit_refit	
+analysis.fit_evaluate	
+analysis.fit_copy_mcp	
+analysis.change_parameters	
+analysis.grid_xyz	
+analysis.differentiate	
+analysis.integrate	
+analysis.normalize	
+analysis.interpolate	
+statistics.hypothesis	Ctrl/⌘+Alt/Option+T
+statistics.anova	
+statistics.nonparametric	
+statistics.correlation	
+statistics.distribution	
+statistics.multivariate	
+statistics.survival	
+statistics.control_chart	
+statistics.capability	
+statistics.autocorrelation	
+statistics.arima	
+statistics.exp_smoothing	
+statistics.decomposition	
+statistics.unit_root	
+signal.fft	Ctrl/⌘+Alt/Option+S
+signal.psd	
+signal.filter	
+signal.correlate	
+signal.convolve	
+signal.snr	
+signal.spectrogram	
+signal.cwt	
+signal.wavelet_denoise	
+signal.hilbert	
+signal.lomb_scargle	
+peaks.baseline	
+peaks.find	Ctrl/⌘+Alt/Option+E
+peaks.integrate	
+peaks.fit	
+xrd.peak_table	
+xrd.strip_ka2	
+xrd.size_strain	
+xrd.lattice	
+xrd.rocking	
+xrd.reference_lines	
+xrd.series	
+xrd.pole_correct	
+xrd.d_axis	
+help.contents	F1
+help.guide	Shift+F1
+help.save_guide_pdf	
+help.shortcuts	Ctrl/⌘+/
+help.ai_access	
+help.report	
+help.check_updates	
+help.about	

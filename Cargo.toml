@@ -1,0 +1,70 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/novaplot"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = ""
+rust-version = "1.92"
+
+[workspace.dependencies]
+# FFT of any length (pure Rust, MIT/Apache-2.0).
+rustfft = "6.2.0"
+realfft = "3.4.0"
+novaplot-core = { path = "crates/novaplot-core" }
+novaplot-expr = { path = "crates/novaplot-expr" }
+novaplot-data = { path = "crates/novaplot-data" }
+novaplot-io = { path = "crates/novaplot-io" }
+novaplot-analysis = { path = "crates/novaplot-analysis" }
+novaplot-plot = { path = "crates/novaplot-plot" }
+novaplot-text = { path = "crates/novaplot-text" }
+novaplot-render = { path = "crates/novaplot-render" }
+novaplot-script = { path = "crates/novaplot-script" }
+novaplot-gui = { path = "crates/novaplot-gui" }
+novaplot-session = { path = "crates/novaplot-session" }
+
+# External dependencies shared across crates
+serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
+thiserror = "2.0.21"
+unicode-normalization = "0.1"
+uuid = { version = "1", features = ["v7", "serde"] }
+arrow-array = "60"
+arrow-schema = "60"
+arrow-buffer = "60"
+# Project files: Arrow IPC with LZ4 (lz4_flex, pure Rust) inside a zip (deflate via zlib-rs, pure Rust).
+arrow-ipc = { version = "60", default-features = false, features = ["lz4"] }
+# System clipboard with HTML (already used by eframe).
+arboard = { version = "3.7", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Deflate/inflate (pure Rust via zlib-rs), already used by zip and parquet.
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# Parquet import/export (WP-407): pure-Rust codecs only (no zstd, which needs C).
+parquet = { version = "60", default-features = false, features = ["arrow", "snap", "lz4", "brotli", "flate2-zlib-rs"] }
+proptest = "1.12"
+usvg = "0.48"
+# Windows console API (pure Rust bindings, already used by eframe): the GUI-subsystem binary
+# attaches to the terminal it was started from for command-line output.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+# Objective-C bindings (pure Rust, the versions winit uses): the macOS binary receives the
+# open-documents Apple Event (Finder double-click, Open With, Dock drop).
+objc2 = "=0.5.3"
+objc2-foundation = { version = "=0.2.2", features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSObject", "NSString", "NSURL"] }
+objc2-app-kit = { version = "=0.2.2", features = ["NSApplication"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

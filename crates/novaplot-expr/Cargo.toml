@@ -1,0 +1,16 @@
+[package]
+name = "novaplot-expr"
+description = "Expression language: parser and vectorized evaluator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest = "1.12"
+
+[lints]
+workspace = true

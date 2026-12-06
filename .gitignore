@@ -1,0 +1,7 @@
+/target
+.DS_Store
+/dist
+/docs/guide/*.pdf
+
+# Local build folders next to target/ (release builds for the app, seeds)
+/target-*/

@@ -1,0 +1,133 @@
+{
+  "name": "Journal: double column",
+  "entries": [
+    {
+      "path": "page",
+      "type": "Page",
+      "key": "width",
+      "value": {
+        "Float": 183.0
+      }
+    },
+    {
+      "path": "page",
+      "type": "Page",
+      "key": "height",
+      "value": {
+        "Float": 110.0
+      }
+    },
+    {
+      "path": "title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 9.0
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 9.0
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/bottom/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/left/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 9.0
+      }
+    },
+    {
+      "path": "layer:0/axes/left/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/left/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/top/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 9.0
+      }
+    },
+    {
+      "path": "layer:0/axes/top/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/top/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/right/title/font",
+      "type": "Font",
+      "key": "size",
+      "value": {
+        "Float": 9.0
+      }
+    },
+    {
+      "path": "layer:0/axes/right/grid/major",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/axes/right/grid/minor",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    },
+    {
+      "path": "layer:0/legend/frame",
+      "type": "Line",
+      "key": "width",
+      "value": {
+        "Float": 1.0
+      }
+    }
+  ]
+}
