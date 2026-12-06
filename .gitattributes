@@ -1,0 +1,12 @@
+# Text files are checked out with LF line ends on every system (also Windows), so generated
+# files (help, guide, presets, example data) compare equal and shell scripts stay runnable.
+* text=auto eol=lf
+*.png binary
+*.icns binary
+*.zip binary
+*.novaplot binary
+*.uniplot binary
+*.arrow binary
+*.parquet binary
+*.xlsx binary
+*.mat binary
