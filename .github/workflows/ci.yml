@@ -60,7 +60,7 @@ jobs:
           # copy (which evicts main's cache and makes the next run start cold).
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
   # Licences, security advisories, banned or duplicate crates and crate sources (N-3), by the
   # policy in deny.toml. Needs no build; takes about a minute on Linux.
   deny:

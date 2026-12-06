@@ -338,7 +338,12 @@ fn est(
             let mut wj = if r <= h1 {
                 1.0
             } else {
-                (1.0 - (r / h).powi(3)).powi(3)
+                {
+                    // Plain products: `powi` rounds differently on some platforms (Windows).
+                    let q = r / h;
+                    let t = 1.0 - q * q * q;
+                    t * t * t
+                }
             };
             if let Some(rw) = rw {
                 wj *= rw[j - 1];
@@ -357,7 +362,10 @@ fn est(
         let a: f64 = (nleft..=nright).map(|j| w[j] * j as f64).sum();
         let mut b = xs - a;
         let c: f64 = (nleft..=nright)
-            .map(|j| w[j] * (j as f64 - a).powi(2))
+            .map(|j| {
+                let d = j as f64 - a;
+                w[j] * d * d
+            })
             .sum();
         if c.sqrt() > 0.001 * range {
             b /= c;
@@ -502,7 +510,11 @@ fn robustness_weights(y: &[f64], fit: &[f64], rw: &mut [f64]) {
         *w = if ri <= c1 {
             1.0
         } else if ri <= c9 {
-            (1.0 - (ri / cmad).powi(2)).powi(2)
+            {
+                let q = ri / cmad;
+                let t = 1.0 - q * q;
+                t * t
+            }
         } else {
             0.0
         };
