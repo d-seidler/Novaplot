@@ -27,6 +27,19 @@ and `docs/ROADMAP.md` before you start; function IDs (e.g. `FIT-03`) refer to FU
   changes, by git hooks from `scripts/install-hooks.sh` (run once per clone). The build runs in
   `.worktrees/app`; its log is `dist/build.log`. Manual build: `scripts/macos/build-app.sh`.
 
+## Releases
+- `.github/workflows/release.yml` builds all three systems on a tag `v<version>` and publishes the
+  release in this repository, with `latest.json` (update manifest: version, notes, per-system
+  URL, size, SHA-256) as a release asset; the app reads
+  `releases/latest/download/latest.json`.
+- Steps: set the version in `Cargo.toml` (`[workspace.package]`), give the newest `CHANGELOG.md`
+  section that version as heading (`## 0.1.1 (date)`), regenerate the help, run the full checks,
+  push `main`, run CI on all systems (Actions › CI › Run workflow › all systems) and the
+  cross-platform workflow, and only when both are green: `git tag -a v<version> -m "Novaplot
+  <version>" && git push origin v<version>`. The tag must match the version.
+- Commits use the author `Dennis <166596521+d-seidler@users.noreply.github.com>` (set in this
+  clone's git config); never a private e-mail address.
+
 ## GUI and plot model conventions
 - Every user action is one entry in `crates/novaplot-gui/src/commands.rs`: id, menu place(s)
   (`m(Menu, group)` or `s(Menu, group, "Submenu")`), icon id, label, description = tooltip,

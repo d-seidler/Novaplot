@@ -211,19 +211,6 @@ Conventions for contributors and coding agents are in [CLAUDE.md](CLAUDE.md).
 | [docs/HELP.md](docs/HELP.md) | User reference (generated from the app) |
 | [CHANGELOG.md](CHANGELOG.md) | All user-visible changes |
 
-### Publishing a release
-
-Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml) for
-all three systems. Set the version in `Cargo.toml` (`[workspace.package]`), give the newest
-section of `CHANGELOG.md` that version as heading, commit, then tag and push:
-
-```bash
-git tag v0.1.0 && git push origin main v0.1.0
-```
-
-The tag must match the version. The release page gets the downloads, install notes and the
-changelog section, and the download links above switch to it automatically.
-
 ## Design principles
 
 1. **Direct manipulation instead of dialogs.** Edit everything in place or in a docked
