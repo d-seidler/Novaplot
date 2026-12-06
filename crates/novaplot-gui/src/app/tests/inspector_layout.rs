@@ -8,13 +8,13 @@ fn select(app: &mut NovaplotApp, path: &str) {
 }
 
 fn pinned(app: &mut NovaplotApp, labels: &[&str]) {
-    let heading = text_rect(app, "Essentials");
+    let search = find_text(app, |s| s.contains("Search properties")).unwrap();
     let out = frame(app, input(vec![]));
-    let mut bottom = heading.bottom();
+    let mut bottom = search.bottom();
     for label in labels {
         let (_, rect, clip) = frame_texts(&out)
             .find(|(t, r, _)| {
-                t == label && (r.left() - heading.left()).abs() < 3.0 && r.top() >= bottom
+                t == label && (r.left() - search.left()).abs() < 12.0 && r.top() >= bottom
             })
             .unwrap_or_else(|| panic!("missing pinned {label:?} below {bottom}"));
         assert!(
@@ -24,7 +24,14 @@ fn pinned(app: &mut NovaplotApp, labels: &[&str]) {
         bottom = rect.bottom();
     }
     if let Some((_, objects, _)) = frame_texts(&out).find(|(t, _, _)| *t == "Objects") {
-        assert!(bottom < objects.top());
+        assert!(objects.bottom() < search.top());
+        if let Some((_, section, _)) = frame_texts(&out).find(|(t, r, _)| {
+            matches!(*t, "Data" | "Appearance" | "Layout" | "Advanced")
+                && r.left() >= search.left()
+                && r.top() > search.bottom()
+        }) {
+            assert!(bottom < section.top());
+        }
     }
 }
 
@@ -67,9 +74,9 @@ fn graph_and_document_essentials_are_visible_in_order() {
                 "From",
                 "To",
                 "Scale",
-                "Title",
                 "Major step",
-                "Minor ticks",
+                "Minor ticks per step",
+                "Title",
                 "Display unit",
             ][..],
         ),
@@ -207,20 +214,27 @@ fn essentials_stay_visible_at_minimum_width_in_both_themes() {
             "From",
             "To",
             "Scale",
-            "Title",
             "Major step",
-            "Minor ticks",
+            "Minor ticks per step",
+            "Title",
             "Display unit",
         ];
         pinned(&mut app, &labels);
-        let before = text_rect(&mut app, "Essentials");
+        let before = text_rect(&mut app, "Objects");
         wheel_at(
             &mut app,
             egui::pos2(SCREEN.x - 60.0, SCREEN.y - 85.0),
             egui::vec2(0.0, -180.0),
             egui::Modifiers::NONE,
         );
-        assert_eq!(text_rect(&mut app, "Essentials"), before);
+        assert_eq!(text_rect(&mut app, "Objects"), before);
+        wheel_at(
+            &mut app,
+            egui::pos2(SCREEN.x - 60.0, SCREEN.y - 85.0),
+            egui::vec2(0.0, 360.0),
+            egui::Modifiers::NONE,
+        );
+        idle(&mut app, 20);
         pinned(&mut app, &labels);
     }
 }

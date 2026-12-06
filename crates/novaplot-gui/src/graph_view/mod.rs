@@ -330,6 +330,36 @@ pub fn c32(c: Color) -> Color32 {
 
 pub use novaplot_session::object_names::{ObjectNames, part_role as part_name};
 
+/// Compact part name where the tree already identifies the owner.
+pub(crate) fn short_part_name(segment: &str, obj: &dyn novaplot_core::props::Inspect) -> String {
+    match (segment, obj.type_schema().name) {
+        ("title", "Axis title") => "Title".into(),
+        ("line", _) => "Line".into(),
+        ("background", _) => "Background".into(),
+        _ => part_name(segment, obj),
+    }
+}
+
+/// Tree label, preserving contextual axis names and the names of individual plots and layers.
+pub(crate) fn tree_name(
+    names: &ObjectNames<'_>,
+    path: &ObjectPath,
+    obj: &dyn novaplot_core::props::Inspect,
+) -> String {
+    match path.0.last() {
+        Some(seg)
+            if !seg.contains(':')
+                && !matches!(
+                    obj.type_schema().name,
+                    "Axis" | "Angle axis" | "Radial axis"
+                ) =>
+        {
+            short_part_name(seg, obj)
+        }
+        _ => names.label(path),
+    }
+}
+
 /// Number of layers, texts and shapes, and of plots and reference lines in each layer. Paths
 /// and indices held across frames (an open popup, a drag in progress) are only valid while
 /// this stays the same: after a delete, undo or redo they may name another part.

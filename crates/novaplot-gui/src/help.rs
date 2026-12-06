@@ -257,7 +257,14 @@ pub fn sections() -> Vec<Section> {
 
     for schema in novaplot_session::schema::all() {
         let list = |fields: &[novaplot_core::props::Essential]| {
-            fields.iter().map(|e| e.path).collect::<Vec<_>>().join(", ")
+            fields
+                .iter()
+                .map(|e| match e.parts().0 {
+                    ".." => e.label.unwrap_or(e.path),
+                    _ => e.path,
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
         };
         let mut entries = vec![Entry::new("Essentials", "", list(schema.essentials))];
         for variant in schema.variants {

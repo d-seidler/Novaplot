@@ -83,22 +83,18 @@ pub fn show(
     });
     ui.separator();
     crate::inspector_menu::set_selected_count(1);
-    inspector::search(ui, state);
     let primary = wb
         .columns
         .get(column)
         .map(|c| column_path(&c.meta.short_name))
         .unwrap_or_default();
-    if let Ok(obj) = s.sheet_object(book, &primary) {
-        let mut out = Vec::new();
-        inspector::essentials(ui, obj, &ObjectPath::parse(&primary), &[], state, &mut out);
-        collect_edits(obj, out, &primary, &mut events);
-    }
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            inspector::search(ui, state);
             if let Ok(obj) = s.sheet_object(book, &primary) {
                 let mut out = Vec::new();
+                inspector::essentials(ui, obj, &ObjectPath::parse(&primary), &[], state, &mut out);
                 inspector::settings(ui, obj, &ObjectPath::parse(&primary), &[], state, &mut out);
                 collect_edits(obj, out, &primary, &mut events);
             }

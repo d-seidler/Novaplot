@@ -17,6 +17,7 @@ struct Row<'a> {
     path: ObjectPath,
     spec: PropSpec,
     mixed: bool,
+    parent_peers: Vec<(ObjectPath, &'a dyn Inspect)>,
 }
 
 impl Row<'_> {
@@ -26,6 +27,7 @@ impl Row<'_> {
         focus: &mut Option<&'static str>,
         events: &mut Vec<InspectorEvent>,
     ) {
+        let start = events.len();
         if self.mixed {
             let tip = tooltip(&self.spec);
             crate::inspector_menu::label(ui, self.object, &self.spec, &self.path, &tip, events);
@@ -53,6 +55,31 @@ impl Row<'_> {
             ui.end_row();
         } else {
             prop_row(ui, self.object, &self.spec, &self.path, focus, events);
+        }
+        if self.parent_peers.is_empty() {
+            return;
+        }
+        for event in &mut events[start..] {
+            let key = self.spec.key;
+            let value = match event {
+                InspectorEvent::Set { value, .. } => Some(value.clone()),
+                InspectorEvent::SetMany(sets) if sets.len() == 1 => Some(sets[0].2.clone()),
+                InspectorEvent::Reset { .. } => None,
+                _ => continue,
+            };
+            let owners = std::iter::once((&self.path, self.object))
+                .chain(self.parent_peers.iter().map(|(p, obj)| (p, *obj)));
+            *event = InspectorEvent::SetMany(
+                owners
+                    .filter_map(|(p, obj)| {
+                        Some((
+                            p.clone(),
+                            key,
+                            value.clone().or_else(|| obj.default_value(key))?,
+                        ))
+                    })
+                    .collect(),
+            );
         }
     }
 }
@@ -97,6 +124,7 @@ fn row<'a>(
         path,
         spec,
         mixed,
+        parent_peers: Vec::new(),
     })
 }
 
@@ -138,6 +166,46 @@ pub(crate) fn essentials(
     state: &mut InspectorState,
     events: &mut Vec<InspectorEvent>,
 ) {
+    essential_grid(ui, (obj, path), others, |_| None, state, events);
+}
+
+/// Shows essentials in schema order, resolving parent fields against each selection.
+pub(super) fn graph_essentials(
+    ui: &mut Ui,
+    graph: &Graph,
+    selection: (&dyn Inspect, &ObjectPath),
+    peers: (&[&dyn Inspect], &[ObjectPath]),
+    state: &mut InspectorState,
+    events: &mut Vec<InspectorEvent>,
+) {
+    let parent_row = |e: &Essential| {
+        let path = e.owner_path(selection.1)?;
+        let obj = path.resolve(graph)?;
+        let spec = obj.props().iter().find(|p| p.key == e.parts().1)?;
+        let mut owners = Vec::new();
+        for peer in peers.1 {
+            let p = e.owner_path(peer)?;
+            if p != path && !owners.iter().any(|(other, _)| other == &p) {
+                let owner = p.resolve(graph)?;
+                owners.push((p, owner));
+            }
+        }
+        let others: Vec<_> = owners.iter().map(|(_, owner)| *owner).collect();
+        let mut r = row(obj, &path, &others, "", *spec, e.label)?;
+        r.parent_peers = owners;
+        Some(r)
+    };
+    essential_grid(ui, selection, peers.0, parent_row, state, events);
+}
+
+fn essential_grid<'a>(
+    ui: &mut Ui,
+    (obj, path): (&'a dyn Inspect, &ObjectPath),
+    others: &[&dyn Inspect],
+    parent_row: impl Fn(&Essential) -> Option<Row<'a>>,
+    state: &mut InspectorState,
+    events: &mut Vec<InspectorEvent>,
+) {
     let query = state.filter.trim().to_lowercase();
     let rows: Vec<_> = obj
         .essentials()
@@ -145,6 +213,9 @@ pub(crate) fn essentials(
         .filter(|e| common_essential(e, others))
         .filter_map(|e| {
             let (part, key) = e.parts();
+            if part == ".." {
+                return parent_row(e);
+            }
             let owner = resolve_part(obj, part)?;
             let spec = owner.props().iter().find(|p| p.key == key)?;
             row(owner, path, others, part, *spec, e.label)
@@ -152,9 +223,13 @@ pub(crate) fn essentials(
         .filter(|r| r.spec.matches_filter(&query))
         .collect();
     if !rows.is_empty() {
-        ui.label(RichText::new("Essentials").strong())
-            .on_hover_text(obj.type_schema().description);
+        // Preferences is a standalone page with a named Essentials section.
+        if obj.type_schema().name == "Preferences" {
+            ui.label(RichText::new("Essentials").strong())
+                .on_hover_text(obj.type_schema().description);
+        }
         grid(ui, ("essentials", path), &rows, state, events);
+        ui.separator();
     }
 }
 
@@ -181,7 +256,16 @@ pub(crate) fn heading(
     name: &str,
     default: bool,
 ) -> bool {
-    let key = format!("{kind}/{name}");
+    section_heading(ui, state, format!("{kind}/{name}"), name, default)
+}
+
+fn section_heading(
+    ui: &mut Ui,
+    state: &InspectorState,
+    key: String,
+    name: &str,
+    default: bool,
+) -> bool {
     let search = !state.filter.trim().is_empty();
     let before = search
         || ui.data_mut(|d| {
@@ -218,6 +302,8 @@ pub(crate) fn heading(
 
 struct PartRows<'a> {
     name: String,
+    part: String,
+    fold_name: String,
     rows: Vec<Row<'a>>,
 }
 
@@ -230,18 +316,26 @@ struct Settings<'a, 'b> {
 }
 
 impl<'a> Settings<'a, '_> {
-    fn collect(&mut self, obj: &'a dyn Inspect, part: &str, name: String, children: bool) {
+    fn collect(&mut self, obj: &'a dyn Inspect, part: &str, fold_name: String, children: bool) {
         let rows = obj
             .props()
             .iter()
             .filter(|spec| !self.pinned.contains(&(part, spec.key)))
             .filter_map(|spec| row(obj, self.path, self.others, part, *spec, None))
             .filter(|row| {
-                row.spec.matches_filter(&self.query) || name.to_lowercase().contains(&self.query)
+                row.spec.matches_filter(&self.query)
+                    || fold_name.to_lowercase().contains(&self.query)
             })
             .collect();
         self.parts.push(PartRows {
-            name: name.clone(),
+            name: part
+                .rsplit('/')
+                .next()
+                .filter(|s| !s.is_empty())
+                .map(|seg| short_part_name(seg, obj))
+                .unwrap_or_default(),
+            part: part.into(),
+            fold_name: fold_name.clone(),
             rows,
         });
         if children {
@@ -253,13 +347,19 @@ impl<'a> Settings<'a, '_> {
                 {
                     continue;
                 }
-                let child_name = part_name(&seg, child);
-                let (sub, title) = if part.is_empty() {
-                    (seg, child_name)
+                let role = crate::graph_view::part_name(&seg, child);
+                // Saved section keys use the full part title, even though the row shows only its role.
+                let child_name = if part.is_empty() {
+                    role
                 } else {
-                    (format!("{part}/{seg}"), format!("{name} › {child_name}"))
+                    format!("{fold_name} › {role}")
                 };
-                self.collect(child, &sub, title, true);
+                let sub = if part.is_empty() {
+                    seg
+                } else {
+                    format!("{part}/{seg}")
+                };
+                self.collect(child, &sub, child_name, true);
             }
         }
     }
@@ -344,21 +444,24 @@ pub(crate) fn settings(
             if rows.is_empty() {
                 continue;
             }
-            if !part.name.is_empty()
+            if rows.len() > 2
+                && !part.name.is_empty()
                 && !ui
-                    .push_id((name, &part.name), |ui| {
-                        heading(ui, state, &format!("{kind}/{name}"), &part.name, false)
+                    .push_id((name, &part.part), |ui| {
+                        section_heading(
+                            ui,
+                            state,
+                            format!("{kind}/{name}/{}", part.fold_name),
+                            &part.name,
+                            false,
+                        )
                     })
                     .inner
             {
                 continue;
             }
-            let id = (path, name, &part.name);
+            let id = (path, name, &part.part);
             grid(ui, id, rows, state, events);
         }
-    }
-    if is_plot(path) && !style && ui.button(format!("{}…", style_label(obj))).clicked() {
-        state.pending = Some(PlotView::Style);
-        events.push(InspectorEvent::Select(path.clone()));
     }
 }

@@ -22,8 +22,8 @@ fn result_sheet_header_opens_the_saved_parameters() {
         app.session.record_provenance(result.record).unwrap().label
     );
     let line = find_text(&mut app, |s| s.ends_with(&heading)).expect("analysis link");
-    let essentials = text_rect(&mut app, "Essentials");
-    assert!(line.bottom() <= essentials.top());
+    let search = find_text(&mut app, |s| s.contains("Search properties")).unwrap();
+    assert!(line.bottom() <= search.top());
     assert!(
         find_text(&mut app, |s| s == "Change parameters…"
             || s.starts_with("Input:"))

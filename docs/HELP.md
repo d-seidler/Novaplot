@@ -657,16 +657,18 @@ Scale, range, ticks, labels and title along one edge of a layer.
 
 | | Key | Description |
 |---|---|---|
-| **Essentials** |  | min, max, scale, title/text, major_increment, minor_count, display_unit |
+| **Essentials** |  | min, max, scale, major_increment, minor_count, title/text, display_unit |
 | **From** | `min` | Lower end of the axis range. Auto fits the data. From larger than To draws the axis reversed. (number or auto; section Data) |
 | **To** | `max` | Upper end of the axis range. Auto fits the data. To smaller than From draws the axis reversed. (number or auto; section Data) |
 | **Scale** | `scale` | How values map to positions (linear, log, date/time…). Options: linear, logarithmic, reciprocal, probability (%), logit, symmetric log, square root, date/time or a custom formula. Linear axes of date/time columns show dates automatically. (one of: Linear, Log₁₀, Ln, Log₂, Reciprocal 1/x, Probability (%), Logit, Symmetric log, Square root, Date/time, Custom formula; section Data) |
-| **Major step** | `major_increment` | Distance between major ticks. Auto chooses 1, 2 or 5 × 10ⁿ. (number ≥ 0 or auto; section Appearance) |
-| **Minor ticks** | `minor_count` | Number of minor ticks between two major ticks. (integer 0…20; section Appearance) |
+| **Major step** | `major_increment` | Distance between major ticks. Auto chooses 1, 2 or 5 × 10ⁿ. (number ≥ 0 or auto; section Data) |
+| **Minor ticks per step** | `minor_count` | Number of minor ticks between two major ticks. (integer 0…20; section Data) |
 | **Display unit** | `display_unit` | Shows the axis in another unit of the same quantity: ms, min or h for a column in s, µV, mV or kV for one in volts. Any metric prefix of the column's Units works, without a formula column. Scales the tick labels and the unit in the title; the worksheet values stay unchanged. Empty: the column's unit. (text; section Data) |
 | **Show** | `visible` | Draw this axis. (on/off; section Appearance) |
 | **Colour from plot** | `color_from_plot` | Colour the axis like the first plot on it. Draws the axis line, ticks, labels and title in that colour, so the Y axes of a double-Y graph can be told apart. (on/off; section Appearance) |
 | **Reverse** | `reverse` | Draw the range from high to low. (on/off; section Data) |
+| **First tick** | `tick_anchor` | On linear and square-root scales, place major ticks at this value and whole steps on either side. Auto uses multiples of the step. (number or auto; section Data) |
+| **Ticks at** | `tick_values` | Major tick positions in data units, separated by spaces or commas. A list overrides the step and first tick. Invalid entries are skipped. (text; section Data) |
 | **Offset** | `offset` | Moves the axis away from the plot area, outwards. Use it to place several Y axes side by side. (number 0…300 pt; section Layout) |
 | **Formula** | `custom_forward` | Custom formula scale: position as a function of the value x, e.g. x^2. Needs the inverse too; invalid formulas draw a linear axis. (text; section Advanced) |
 | **Inverse formula** | `custom_inverse` | Custom formula scale: the value x as a function of the position, e.g. sqrt(x) for x^2. Ticks are placed through it. (text; section Advanced) |
@@ -823,7 +825,7 @@ Short lines marking values along an axis.
 
 | | Key | Description |
 |---|---|---|
-| **Essentials** |  | visible, direction, length, color |
+| **Essentials** |  | Step, Minor per step, Ticks at, visible, direction, length, color |
 | **Show** | `visible` | Draw these tick marks. (on/off; section Appearance) |
 | **Direction** | `direction` | Whether ticks point into the plot, away from it, or both. (one of: In, Out, In and out; section Appearance) |
 | **Length** | `length` | Tick length in points. (number 0…30 pt; section Appearance) |
@@ -836,7 +838,7 @@ Numbers written next to the major ticks.
 
 | | Key | Description |
 |---|---|---|
-| **Essentials** |  | visible, format, decimals, rotation, font/size |
+| **Essentials** |  | Step, Ticks at, visible, format, decimals, rotation, font/size |
 | **Show** | `visible` | Write values next to the major ticks. (on/off; section Appearance) |
 | **Format** | `format` | Number format of the labels: automatic, decimal, scientific (×10ⁿ), engineering (×10³ⁿ) or SI prefix (k, M, µ). Automatic switches to scientific for very large or small values. (one of: Automatic, Decimal, Scientific (×10ⁿ), Engineering (×10³ⁿ), SI prefix (k, M, µ); section Appearance) |
 | **Decimals** | `decimals` | Fixed number of decimal places of every label. Auto: as many as the tick spacing needs. (number 0…15 or auto; section Appearance) |
@@ -2023,6 +2025,10 @@ highlights anything, so graphs stay calm; colour bars can be selected, moved, re
 from a quick menu.
 
 ### Changed
+- Graph properties now scroll together below the object tree, with search and the most-used settings first. Small groups show their rows directly.
+- The object tree uses short part names such as Line, Font and Tick labels.
+- Set the step or explicit tick positions from the tick marks or labels. Axis settings also let you anchor evenly spaced ticks at a first value.
+- Switch between Style and Data & legend in the plot inspector header.
 - UniPlot is now called Novaplot. Projects saved as .uniplot still open and are saved as .novaplot; settings move to ~/.novaplot.
 - Select **Result of …** beside a sheet or curve name to inspect its analysis, visit its source or change its parameters.
 - Graph object labels identify the plot, quantity and coordinate system throughout the inspector and picking tools. MCP `get_object_tree` includes the same label alongside each path.

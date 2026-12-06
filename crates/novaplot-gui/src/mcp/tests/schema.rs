@@ -43,7 +43,7 @@ fn registered_schemas_have_ordered_essentials() {
 
 #[test]
 fn essential_paths_resolve_to_editable_properties() {
-    use novaplot_core::props::{ObjectPath, Section, walk};
+    use novaplot_core::props::{Section, walk};
     use novaplot_plot::{
         Annotation, AxisBreak, Graph, Plot, ReferenceAxis, ReferenceLine, TickTableRow,
     };
@@ -64,7 +64,7 @@ fn essential_paths_resolve_to_editable_properties() {
     g.shapes
         .push(Annotation::callout(0, 1.0, 2.0, "Peak", 20.0, -20.0));
     let mut visited = BTreeSet::new();
-    walk(&g, &mut |_, obj, _| {
+    walk(&g, &mut |path, obj, _| {
         let s = obj.type_schema();
         if !visited.insert(s.name) {
             return;
@@ -74,8 +74,8 @@ fn essential_paths_resolve_to_editable_properties() {
             .iter()
             .chain(s.variants.iter().flat_map(|v| v.essentials))
         {
-            let (part, key) = e.parts();
-            let child = ObjectPath::parse(part).resolve(obj).expect(part);
+            let (_, key) = e.parts();
+            let child = e.owner_path(path).unwrap().resolve(&g).expect(e.path);
             let spec = child.props().iter().find(|p| p.key == key).expect(e.path);
             assert_ne!(
                 spec.section,

@@ -15,7 +15,7 @@ use crate::axis::{
 };
 use crate::dates::DateFormatter;
 use crate::graph::{BarLayout, Graph, Layer, Plot, PlotKind, PlotRole, ReferenceAxis};
-use crate::ticks::{TickFormatter, TickSet, auto_range_with, compute_ticks_with, si_unit_scale};
+use crate::ticks::{TickFormatter, TickSet, auto_range_with, regular_axis_ticks, si_unit_scale};
 
 /// Maps data values along one axis to page coordinates (points).
 ///
@@ -903,33 +903,24 @@ fn ticks_for(
     };
     let target = (len_pt / spacing).round().clamp(2.0, 10.0) as usize;
     let minor_count = axis.minor_count.max(0) as usize;
+    if let Some(mut ticks) =
+        crate::ticks::explicit_ticks(&axis.tick_values, m.lo, m.hi, minor_count)
+    {
+        let visible = |v: &f64| m.shows(*v) && m.is_valid(*v);
+        ticks.major.retain(visible);
+        ticks.minor.retain(visible);
+        return ticks;
+    }
     if let Some(names) = categories {
         return category_ticks(names.len(), m, axis.major_increment, minor_count, target);
     }
     // In a display unit (e.g. min for a column in s) the ticks fall on round values of
     // that unit.
-    if unit_factor != 1.0
-        && unit_factor > 0.0
-        && m.scale == Scale::Linear
-        && m.custom.is_none()
-        && m.breaks.is_empty()
-    {
-        let f = unit_factor;
-        let t = compute_ticks_with(
-            Scale::Linear,
-            m.threshold,
-            m.lo * f,
-            m.hi * f,
-            axis.major_increment.map(|s| s * f),
-            minor_count,
-            target,
-        );
-        return TickSet {
-            major: t.major.iter().map(|v| v / f).collect(),
-            minor: t.minor.iter().map(|v| v / f).collect(),
-            step: t.step / f,
-        };
-    }
+    let factor = if m.scale == Scale::Linear && m.breaks.is_empty() && unit_factor > 0.0 {
+        unit_factor
+    } else {
+        1.0
+    };
     // Formula scales: labels at least about 1.5 label sizes apart (horizontal labels are
     // a few characters wide).
     let size = axis.labels.font.size.max(1.0);
@@ -947,15 +938,7 @@ fn ticks_for(
                 min_gap,
             )
         }
-        None => compute_ticks_with(
-            m.scale,
-            m.threshold,
-            lo,
-            hi,
-            axis.major_increment,
-            minor_count,
-            target,
-        ),
+        None => regular_axis_ticks(axis, m.scale, m.threshold, (lo, hi), factor, target),
     };
     if m.breaks.is_empty() {
         return ticks(m.lo, m.hi, target);
@@ -1416,13 +1399,41 @@ pub(super) fn draw_layer(
         push_fill(out, rect.to_path(0.1), layer.background.color, id);
     }
 
-    // Grid lines of all four axes (top and right share the ticks of bottom and the Y axis).
+    // Secondary axes follow the primary ticks until they have their own spacing or positions.
+    let secondary = |axis: &Axis, map: &AxisMap, len, cats, factor| {
+        (axis.tick_anchor.is_some() && matches!(map.scale, Scale::Linear | Scale::Sqrt)
+            || !axis.tick_values.trim().is_empty()
+            || axis.own_tick_spacing)
+            .then(|| ticks_for(axis, map, len, axis.side.is_horizontal(), cats, factor))
+    };
+    let top = secondary(
+        &axes.top,
+        &x,
+        rect.width(),
+        categories.as_deref(),
+        factor(&axes.top),
+    );
+    let other_y = if y_axis.side == AxisSide::Left {
+        &axes.right
+    } else {
+        &axes.left
+    };
+    let opposite = secondary(
+        other_y,
+        &y,
+        rect.height(),
+        y_categories.as_deref(),
+        factor(other_y),
+    );
+    let side_ticks = |side: AxisSide| match side {
+        AxisSide::Bottom => &xt,
+        AxisSide::Top => top.as_ref().unwrap_or(&xt),
+        side if side == other_y.side => opposite.as_ref().unwrap_or(&yt),
+        _ => &yt,
+    };
     for axis in axes.all() {
-        let (ticks, map) = if axis.side.is_horizontal() {
-            (&xt, &x)
-        } else {
-            (&yt, &y)
-        };
+        let ticks = side_ticks(axis.side);
+        let map = if axis.side.is_horizontal() { &x } else { &y };
         let gp = lp
             .child("axes")
             .child(Axes::segment(axis.side))
@@ -1614,10 +1625,11 @@ pub(super) fn draw_layer(
             } else {
                 axis
             };
-            let (map, ticks, cats) = if horizontal {
-                (&x, &xt, categories.as_deref())
+            let ticks = side_ticks(axis.side);
+            let (map, cats) = if horizontal {
+                (&x, categories.as_deref())
             } else {
-                (&y, &yt, y_categories.as_deref())
+                (&y, y_categories.as_deref())
             };
             let table = table_texts(b, &data, axis, ticks, horizontal);
             // The data uses the bottom axis and the Y axis of `y_side`.
@@ -2101,7 +2113,7 @@ fn draw_axis(
 
     let decimals = axis.labels.decimals.map(|d| d.round().max(0.0) as usize);
     let (pre, suf) = (&axis.labels.prefix, &axis.labels.suffix);
-    let f = match (categories, si) {
+    let mut f = match (categories, si) {
         _ if derived.is_some() => Labeler::Derived(
             TickFormatter::new(
                 derived.as_ref().map_or(ticks, |d| &d.1),
@@ -2133,6 +2145,14 @@ fn draw_axis(
             suf,
         )),
     };
+    if decimals.is_none()
+        && axis.labels.format == NumberFormat::Auto
+        && (!axis.tick_values.trim().is_empty()
+            || axis.tick_anchor.is_some() && matches!(map.scale, Scale::Linear | Scale::Sqrt))
+        && let Labeler::Numbers(format) | Labeler::Derived(format, ..) = &mut f
+    {
+        format.use_position_precision();
+    }
     // Time-only labels: the common date is written once, after the title.
     let date_context = match &f {
         Labeler::Dates(d) => d.context().map(str::to_owned),

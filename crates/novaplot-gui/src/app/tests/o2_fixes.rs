@@ -46,13 +46,13 @@ fn result_line_is_in_the_graph_header() {
 
     let crumb = rightmost(&mut app, |t| t == graph_name);
     let made_by = rightmost(&mut app, |t| t.ends_with("Result of Smooth"));
-    let essentials = rightmost(&mut app, |t| t == "Essentials");
+    let search = rightmost(&mut app, |t| t.contains("Search properties"));
     assert!(
         crumb.top() <= made_by.bottom(),
-        "result link {made_by:?} in breadcrumb header {crumb:?}"
+        "result link {made_by:?} below breadcrumb {crumb:?}"
     );
     assert!(
-        made_by.bottom() <= essentials.top(),
-        "result link {made_by:?} above Essentials {essentials:?}"
+        made_by.bottom() <= search.top(),
+        "result link {made_by:?} above property search {search:?}"
     );
 }

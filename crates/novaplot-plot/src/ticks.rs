@@ -1,6 +1,6 @@
 //! Automatic axis ranges, tick positions and tick label formatting.
 
-use crate::axis::{NumberFormat, Scale};
+use crate::axis::{Axis, NumberFormat, Scale};
 
 /// Upper bound on generated ticks, to stay responsive with extreme settings.
 const MAX_TICKS: usize = 500;
@@ -145,10 +145,116 @@ pub fn compute_ticks_with(
 }
 
 /// Smallest distance between neighbouring values (sorted ascending).
-fn min_spacing(v: &[f64]) -> f64 {
+/// A list with fewer than two values has infinite spacing.
+pub(crate) fn min_spacing(v: &[f64]) -> f64 {
     v.windows(2)
         .map(|w| (w[1] - w[0]).abs())
         .fold(f64::INFINITY, f64::min)
+}
+
+/// Regular axis ticks, choosing the step in the display unit and returning data positions.
+pub(crate) fn regular_axis_ticks(
+    axis: &Axis,
+    scale: Scale,
+    threshold: f64,
+    range: (f64, f64),
+    factor: f64,
+    target: usize,
+) -> TickSet {
+    let (lo, hi) = (range.0 * factor, range.1 * factor);
+    let step = axis.major_increment.map(|v| v * factor);
+    let minor = axis.minor_count.max(0) as usize;
+    let mut ticks = if matches!(scale, Scale::Linear | Scale::Sqrt)
+        && let Some(anchor) = axis
+            .tick_anchor
+            .map(|v| v * factor)
+            .filter(|v| v.is_finite())
+    {
+        anchored_ticks(lo, hi, step, anchor, minor, target)
+    } else {
+        compute_ticks_with(scale, threshold, lo, hi, step, minor, target)
+    };
+    if factor != 1.0 {
+        for v in ticks.major.iter_mut().chain(&mut ticks.minor) {
+            *v /= factor;
+        }
+        ticks.step /= factor;
+    }
+    ticks
+}
+
+/// Explicit major positions in data units. A nonempty list overrides automatic ticks
+/// even when all entries fall outside the visible range.
+pub(crate) fn explicit_ticks(
+    values: &str,
+    lo: f64,
+    hi: f64,
+    minor_count: usize,
+) -> Option<TickSet> {
+    if values.trim().is_empty() {
+        return None;
+    }
+    let range = lo.min(hi)..=lo.max(hi);
+    let mut major: Vec<f64> = values
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter_map(|s| s.parse::<f64>().ok())
+        .filter(|v| v.is_finite() && range.contains(v))
+        .collect();
+    major.sort_by(f64::total_cmp);
+    major.dedup();
+    let count = minor_count.min(20);
+    let mut minor = Vec::new();
+    for pair in major.windows(2) {
+        for i in 1..=count {
+            let t = i as f64 / (count + 1) as f64;
+            minor.push(pair[0] * (1.0 - t) + pair[1] * t);
+        }
+    }
+    let step = if major.len() > 1 {
+        min_spacing(&major)
+    } else {
+        1.0
+    };
+    Some(TickSet { major, minor, step })
+}
+
+/// Evenly spaced ticks through `anchor`. Reduce the offset to one step so distant
+/// anchors work in narrow visible intervals.
+pub(crate) fn anchored_ticks(
+    lo: f64,
+    hi: f64,
+    increment: Option<f64>,
+    anchor: f64,
+    minor_count: usize,
+    target: usize,
+) -> TickSet {
+    if !lo.is_finite() || !hi.is_finite() || lo == hi {
+        return TickSet::default();
+    }
+    let (lo, hi) = (lo.min(hi), lo.max(hi));
+    let span = hi - lo;
+    if !span.is_finite() {
+        let mut ticks = anchored_ticks(
+            lo / 2.0,
+            hi / 2.0,
+            increment.map(|v| v / 2.0),
+            anchor / 2.0,
+            minor_count,
+            target,
+        );
+        for v in ticks.major.iter_mut().chain(&mut ticks.minor) {
+            *v *= 2.0;
+        }
+        ticks.step *= 2.0;
+        return ticks;
+    }
+    let step = valid_step(increment, span).unwrap_or_else(|| nice_step(span, target));
+    let phase = (anchor.rem_euclid(step) - lo.rem_euclid(step)).rem_euclid(step);
+    let mut ticks = linear_ticks(-phase, span - phase, Some(step), minor_count, target);
+    for v in ticks.major.iter_mut().chain(&mut ticks.minor) {
+        *v = lo + (*v + phase);
+    }
+    ticks
 }
 
 /// Removes floating-point noise (0.1 × 3 → 0.3).
@@ -759,6 +865,13 @@ impl TickFormatter {
         format!("{}{}{}", self.prefix, body, self.suffix)
     }
 
+    /// Keep a fractional position visible even when the interval is a whole number.
+    pub(crate) fn use_position_precision(&mut self) {
+        if matches!(self.mode, Mode::Decimal | Mode::Scientific) {
+            self.mode = Mode::Shortest;
+        }
+    }
+
     fn body(&self, v: f64) -> String {
         if v == 0.0 {
             return "0".into();
@@ -845,6 +958,76 @@ mod tests {
         assert_eq!(nice_step(350.0, 5), 100.0);
         assert_eq!(nice_step(300.0, 5), 50.0);
         assert_eq!(nice_step(0.0, 5), 1.0);
+    }
+
+    #[test]
+    fn anchor_places_major_and_minor_ticks_on_the_same_lattice() {
+        for anchor in [-9.75, 0.25, 1000.25] {
+            let t = anchored_ticks(-2.0, 3.0, Some(2.0), anchor, 1, 5);
+            assert_eq!(t.major, [-1.75, 0.25, 2.25]);
+            assert_eq!(t.minor, [-0.75, 1.25]);
+        }
+    }
+
+    #[test]
+    fn legacy_axis_keeps_automatic_ticks_and_non_linear_scales_ignore_anchor() {
+        let legacy: Axis = serde_json::from_str(r#"{"minor_count":2}"#).unwrap();
+        assert!(legacy.tick_values.is_empty());
+        assert!(!legacy.own_tick_spacing);
+        assert_eq!(legacy.tick_anchor, None);
+        for scale in [
+            Scale::Linear,
+            Scale::Sqrt,
+            Scale::DateTime,
+            Scale::Log10,
+            Scale::Probability,
+            Scale::SymLog,
+        ] {
+            let original = compute_ticks_with(scale, 1.0, 1.0, 90.0, None, 2, 5);
+            assert_eq!(
+                regular_axis_ticks(&legacy, scale, 1.0, (1.0, 90.0), 1.0, 5),
+                original
+            );
+            let anchored = Axis {
+                tick_anchor: Some(0.25),
+                ..legacy.clone()
+            };
+            let ticks = regular_axis_ticks(&anchored, scale, 1.0, (1.0, 90.0), 1.0, 5);
+            if matches!(scale, Scale::Linear | Scale::Sqrt) {
+                assert!(ticks.major.iter().all(|v| v.fract() == 0.25));
+            } else {
+                assert_eq!(ticks, original);
+            }
+        }
+    }
+
+    #[test]
+    fn legacy_secondary_axis_only_uses_its_own_step_after_an_edit() {
+        use novaplot_core::props::{Inspect, Value};
+        let mut axis: Axis =
+            serde_json::from_str(r#"{"side":"Top","major_increment":3.0}"#).unwrap();
+        assert!(!axis.own_tick_spacing);
+        axis.set("major_increment", Value::Float(2.5)).unwrap();
+        let saved = serde_json::to_string(&axis).unwrap();
+        let opened: Axis = serde_json::from_str(&saved).unwrap();
+        assert!(opened.own_tick_spacing);
+        assert_eq!(opened.major_increment, Some(2.5));
+        axis.set("major_increment", Value::Auto).unwrap();
+        assert!(!axis.own_tick_spacing);
+    }
+
+    #[test]
+    fn explicit_values_sort_clip_and_subdivide_in_data_units() {
+        let t = explicit_ticks("9, 2  bad  4,4,0 NaN inf 12", 10.0, 1.0, 1).unwrap();
+        assert_eq!(t.major, [2.0, 4.0, 9.0]);
+        assert_eq!(t.minor, [3.0, 6.5]);
+        assert!(
+            explicit_ticks("invalid", 0.0, 3.0, 0)
+                .unwrap()
+                .major
+                .is_empty()
+        );
+        assert!(explicit_ticks("  ", 0.0, 3.0, 0).is_none());
     }
 
     #[test]

@@ -20,7 +20,7 @@ fn inspector_texts(app: &mut NovaplotApp) -> Vec<(String, egui::Rect)> {
 
 /// Inspector: breadcrumb and properties; the object tree folds away at its heading, "Show
 /// all" is a readable switch there; no Copy/Paste format or Parts buttons, and the name of
-/// the selection is shown once (the breadcrumb) while the tree is folded.
+/// the selection is shown in the breadcrumb and property header while the tree is folded.
 #[test]
 fn inspector_shows_breadcrumb_properties_and_a_folding_tree() {
     let mut app = test_app();
@@ -49,7 +49,10 @@ fn inspector_shows_breadcrumb_properties_and_a_folding_tree() {
     assert!(!folded.iter().any(|(t, _)| *t == plot), "tree folded");
     let layer = crate::graph_view::part_name("layer:0", &app.session.project.graphs[0].layers[0]);
     let times = folded.iter().filter(|(t, _)| *t == layer).count();
-    assert_eq!(times, 1, "the name of the selection is shown once");
+    assert_eq!(
+        times, 2,
+        "the breadcrumb and property header both identify the layer"
+    );
     click_at(&mut app, heading, 1);
     run_frame(&mut app, vec![]);
     assert!(inspector_texts(&mut app).iter().any(|(t, _)| *t == plot));
