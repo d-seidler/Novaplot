@@ -202,7 +202,9 @@ fn known(value: &&str) -> bool {
 /// multiplicities disambiguate the two settings where possible, otherwise choice 1 is
 /// used. Unspecified occupancy is one and B is zero.
 pub fn read_cif(text: &str) -> Result<Structure, String> {
-    let (block, fields) = fields(text)?;
+    // Files from Windows (CRLF), old Mac tools (CR) or edited on several systems (mixed).
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let (block, fields) = fields(&text)?;
     let scalar = |tag: &str| fields.get(tag)?.first().copied().filter(known);
     let cell = |tag: &str| {
         scalar(tag)

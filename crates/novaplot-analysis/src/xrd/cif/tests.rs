@@ -116,7 +116,9 @@ fn wurtzite_aln_powder_pattern() {
 
 #[test]
 fn explicit_operations_and_displacement_conventions() {
-    let explicit = ALN.replace("_space_group_name_H-M_alt 'P 63 m c'",
+    // The edits below match "\n" line ends; a Windows checkout has "\r\n".
+    let aln = ALN.replace("\r\n", "\n");
+    let explicit = aln.replace("_space_group_name_H-M_alt 'P 63 m c'",
         "_publ_section_title\n;\nunused loop_ and # comments\n;\nloop_\n_space_group_symop_id\n_space_group_symop_operation_xyz\n1 'x, y, z'\n2 '-x, -y, 1/2+z'");
     let model = |source: &str| powder_pattern(&read_cif(source).unwrap(), 1.54, (10., 80.));
     let with_b = explicit
@@ -155,4 +157,19 @@ fn triclinic_metric_and_friedel_pair() {
     let d = 3. * ((1. + 2. * a * b * g - a * a - b * b - g * g) / (1. - a * a)).sqrt();
     assert!((p.d - d).abs() < 1e-12);
     assert!(try_powder_pattern(&s, 1e-12, (0., 90.)).is_err());
+}
+
+#[test]
+fn line_endings_of_any_system_read_alike() {
+    let lf = ALN.replace("\r\n", "\n");
+    let reference = read_cif(&lf).unwrap();
+    let crlf = lf.replace('\n', "\r\n");
+    let cr = lf.replace('\n', "\r");
+    // Mixed: Windows line ends with lines added on another system.
+    let mixed = crlf.replacen("\r\n", "\n", 5);
+    for (name, text) in [("CRLF", crlf), ("CR", cr), ("mixed", mixed)] {
+        let s = read_cif(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(s.phase, reference.phase, "{name}");
+        assert_eq!(s.sites.len(), reference.sites.len(), "{name}");
+    }
 }
