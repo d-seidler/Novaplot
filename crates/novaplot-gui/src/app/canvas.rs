@@ -1084,6 +1084,8 @@ impl Viewer<'_> {
             crate::gestures::set_held_by_canvas(&ctx, passive);
             if overview {
                 self.thumbnail(&child, tab, body, zoom);
+            } else if let (Tab::Note(i), Some(zoom)) = (tab, scaled) {
+                self.show_note(&mut child, i, Some((frame_body(rect).size(), zoom)));
             } else {
                 self.frame_contents(&mut child, tab, state);
             }

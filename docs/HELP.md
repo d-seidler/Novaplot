@@ -2024,6 +2024,7 @@ A clearer fit workbench, a reworked inspector, and a choice of where kept fits g
 - The README describes the full AI access (MCP) of the app.
 
 ### Fixed
+- Note text scales with its frame when zooming the workspace in or out, including above 100%.
 - On Windows, novaplot.exe, its shortcuts and every Novaplot window in the task switcher show the Novaplot icon.
 
 ## 0.1.0 (2026-12-06)
