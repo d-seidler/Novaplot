@@ -2,12 +2,14 @@
 
 <p align="center">
   <b>Scientific plotting and data analysis, written in pure Rust.</b><br>
-  Fast, direct and reactive data analysis and publication figures for Windows, macOS and Linux.
+  Fast, direct and reactive data analysis and publication figures for Windows, macOS and Linux.<br>
+  <b>Fully operable by AI assistants:</b> a built-in MCP server reaches every command, dataset, analysis and graph part.
 </p>
 
 <p align="center">
   <a href="#download"><b>Download</b></a> ·
   <a href="#features">Features</a> ·
+  <a href="#ai-access-mcp"><b>AI access (MCP)</b></a> ·
   <a href="docs/HELP.md">User guide</a> ·
   <a href="CHANGELOG.md">What's new</a> ·
   <a href="#building-from-source">Build from source</a>
@@ -17,7 +19,7 @@
   <img src="docs/images/novaplot.png" alt="Novaplot main window: project panel, a graph of a damped oscillation with model, measured points and envelope, and the inspector" width="900">
 </p>
 
-> **Status:** first public version 0.1.0, in open testing. The plotting, analysis and data core is complete enough for
+> **Status:** version 0.1.1, in open testing. The plotting, analysis and data core is complete enough for
 > daily lab work (curve fitting, statistics, signal processing, X-ray diffraction, publication
 > figures), and every change is covered by automated tests. Interfaces and the project format
 > still change between versions; projects from older versions open and are migrated. Please
@@ -141,11 +143,35 @@ commands. The full reference is in [docs/HELP.md](docs/HELP.md) and the worked e
   or background job); keyboard shortcuts for frequent actions, several windows on one project,
   a presentation view, autosave and recovery. Projects move between macOS, Windows and Linux,
   and opening a file from Finder or Explorer works.
-- **AI access:** a built-in [MCP](https://modelcontextprotocol.io) server lets AI assistants
-  (Claude and other MCP clients) read data and operate every command, analysis and every part
-  of a graph, with every parameter described. Setup in the app under Help › AI access, or from
-  the command line: `novaplot --mcp-attach` (the open window; its tool list follows the running
-  app) and `novaplot --mcp` (headless).
+- **AI access:** everything above is also open to AI assistants; see the next section.
+
+## AI access (MCP)
+
+Novaplot is built to be worked with by AI assistants as fully as by hand. A built-in
+[Model Context Protocol](https://modelcontextprotocol.io) server gives Claude and other MCP
+clients the same reach as the window: nothing is a screen-scraping add-on, and nothing the
+user can do is left out.
+
+- **Every command.** All menu, toolbar and context-menu actions come from one registry, so an
+  assistant can list and run each of them, with the same availability rules and the same
+  "greyed out because …" reasons the menus show.
+- **Every part of a graph.** Axes, ticks, labels, plots, legends, colour bars and annotations
+  have a path in an object tree; every property can be read and set, with its type, range and
+  help text. Several changes are one undo step.
+- **Data and analyses.** Create and edit workbooks, cells, formulas and column roles; import
+  files with a preview; run every analysis (fitting, peaks, signal processing, statistics,
+  diffraction) and change or rerun its parameters later. The fit workbench is reachable too:
+  try models, compare them and keep the best one where you choose.
+- **Seeing the result.** Screenshots of graphs and windows, exports to PDF, SVG and PNG,
+  messages and warnings, and a named undo history in which each step shows whether it came
+  from you or from an AI client.
+- **Live with you or on its own.** `novaplot --mcp-attach` connects an assistant to the open
+  window, so you watch it work and can take over at any time; `novaplot --mcp` runs headless
+  for scripts and batch jobs.
+
+New commands and new editable objects become reachable by AI clients automatically, so the
+AI access never lags behind the app. Setup for Claude Desktop, Claude Code and other clients
+is in the app under **Help › AI access**.
 
 ## Feedback
 
@@ -222,7 +248,8 @@ Conventions for contributors and coding agents are in [CLAUDE.md](CLAUDE.md).
    keep 10⁷+ points interactive.
 5. **Everything is scriptable.** Every GUI action is a command that can be recorded and
    replayed.
-6. **Open to AI.** Every command, graph part and dataset is reachable through MCP.
+6. **Open to AI.** Every command, graph part, dataset and analysis is reachable through MCP,
+   automatically, as soon as it exists in the app.
 7. **Pure Rust, single binary.** No C/C++ runtime dependencies in the default build.
 
 Novaplot takes good ideas from many plotting, analysis and spreadsheet programs and adds its

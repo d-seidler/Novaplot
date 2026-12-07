@@ -2493,7 +2493,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "novaplot-gui",
@@ -2509,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-analysis"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "faer",
  "novaplot-core",
@@ -2522,7 +2522,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "novaplot-core",
  "novaplot-io",
@@ -2533,7 +2533,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "novaplot-data",
  "novaplot-expr",
@@ -2545,7 +2545,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-data"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -2558,7 +2558,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-expr"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "unicode-normalization",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arboard",
  "eframe",
@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-io"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -2608,7 +2608,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-plot"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "novaplot-core",
  "novaplot-data",
@@ -2621,7 +2621,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "kurbo",
@@ -2636,14 +2636,14 @@ dependencies = [
 
 [[package]]
 name = "novaplot-script"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "novaplot-core",
 ]
 
 [[package]]
 name = "novaplot-session"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -2667,7 +2667,7 @@ dependencies = [
 
 [[package]]
 name = "novaplot-text"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dejavu",
  "kurbo",
