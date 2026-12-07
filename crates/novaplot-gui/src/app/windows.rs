@@ -561,6 +561,9 @@ impl NovaplotApp {
             .with_title(self.window_label(win))
             .with_inner_size(size)
             .with_fullscreen(w.start_fullscreen);
+        if let Some(icon) = Self::app_icon() {
+            vp = vp.with_icon(icon);
+        }
         if let Some(pos) = w.start_position {
             vp = vp.with_position(pos);
         }
