@@ -10,3 +10,10 @@
 *.parquet binary
 *.xlsx binary
 *.mat binary
+
+# GitHub's language bar: test-data generators, the report relay (runs on a server, not in the
+# app) and development scripts are not part of Novaplot. The update installers are shipped with
+# the app and stay counted.
+*.py linguist-detectable=false
+*.R linguist-detectable=false
+scripts/** linguist-vendored
