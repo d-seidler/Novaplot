@@ -77,6 +77,15 @@ fn parent_of(folder: &str) -> &str {
     folder.rsplit_once('/').map_or("", |(p, _)| p)
 }
 
+/// The surviving ancestor of a missing path. The top level always exists.
+fn fallback_folder(path: &str, folders: &[String]) -> Option<String> {
+    let mut at = path;
+    while !at.is_empty() && folders.binary_search_by(|f| f.as_str().cmp(at)).is_err() {
+        at = parent_of(at);
+    }
+    (at != path).then(|| at.to_owned())
+}
+
 /// The last level of folder `folder`, its name in the tree.
 fn leaf_name(folder: &str) -> &str {
     folder.rsplit('/').next().unwrap_or(folder)
@@ -108,16 +117,6 @@ impl NovaplotApp {
         enabled: &CommandStates,
         actions: &mut Vec<Action>,
     ) {
-        // An undo or a rename elsewhere may have removed the folder shown.
-        if !self.current_folder.is_empty()
-            && !self
-                .session
-                .project
-                .folders()
-                .contains(&self.current_folder)
-        {
-            self.show_folder("");
-        }
         let ctx = ui.ctx().clone();
         let mut ops = Vec::new();
         let mut view = ListView::load(&ctx);
@@ -392,13 +391,50 @@ impl NovaplotApp {
         Ok(msg)
     }
 
-    /// Lets this window follow folder `from` that was renamed or moved to `to` (`None`:
-    /// deleted): the shown folder, if it is `from` or inside it, and the folder the explorer
-    /// navigates.
+    /// Moves windows off missing folders after a project edit or history jump.
+    pub(in crate::app) fn follow_existing_folders(&mut self) {
+        let mut folders = None;
+        let here = self.win;
+        for win in 0..self.windows.len() {
+            let w = &mut self.windows[win];
+            if w.current_folder.is_empty()
+                && w.split.is_none()
+                && !matches!(&w.kind, WindowKind::Canvas(f) if !f.is_empty())
+            {
+                continue;
+            }
+            let existing = folders.get_or_insert_with(|| self.session.project.folders());
+            if let Some(split) = &mut w.split
+                && let Some(parent) = fallback_folder(split, existing)
+            {
+                *split = parent;
+            }
+            let mut target = fallback_folder(&w.current_folder, existing);
+            if let WindowKind::Canvas(home) = &mut w.kind
+                && let Some(parent) = fallback_folder(home, existing)
+            {
+                home.clone_from(&parent);
+                target = Some(parent);
+            }
+            if let Some(folder) = target
+                && folder != w.current_folder
+            {
+                self.win = win;
+                self.set_canvas_folder(folder);
+                self.canvas.selected.clear();
+                self.canvas.focused = None;
+            }
+        }
+        self.win = here;
+    }
+
+    /// Lets every window follow a folder rename, move or deletion.
     pub(in crate::app) fn follow_folder(&mut self, from: &str, to: Option<&str>) {
-        let shown = self.current_folder.clone();
-        match to {
-            Some(to) => {
+        if let Some(to) = to {
+            let here = self.win;
+            for win in 0..self.windows.len() {
+                self.win = win;
+                let shown = self.current_folder.clone();
                 if let Some(rest) = shown.strip_prefix(from)
                     && (rest.is_empty() || rest.starts_with('/'))
                 {
@@ -407,12 +443,16 @@ impl NovaplotApp {
                 if self.nav_folder.as_deref() == Some(from) {
                     self.nav_folder = Some(to.to_owned());
                 }
-            }
-            None => {
-                if !self.session.project.folders().contains(&shown) {
-                    self.show_folder(parent_of(from));
+                if let WindowKind::Canvas(folder) = &mut self.windows[win].kind
+                    && let Some(rest) = folder.strip_prefix(from)
+                    && (rest.is_empty() || rest.starts_with('/'))
+                {
+                    *folder = format!("{to}{rest}");
                 }
             }
+            self.win = here;
+        } else {
+            self.follow_existing_folders();
         }
     }
 

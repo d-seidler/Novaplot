@@ -496,8 +496,8 @@ impl mcp::Host for NovaplotApp {
         if self.win < self.windows.len() {
             self.sync_tabs(g0, b0);
         }
-        self.drop_closed_windows();
         self.win = prev.min(self.windows.len().saturating_sub(1));
+        self.drop_closed_windows();
     }
 
     fn run_window_op(&mut self, op: mcp::WindowOp) -> Result<String, String> {
@@ -698,26 +698,7 @@ impl mcp::Host for NovaplotApp {
     }
 
     fn follow_folder(&mut self, from: &str, to: Option<&str>) {
-        let here = self.win;
-        let folders = self.session.project.folders();
-        for w in 0..self.windows.len() {
-            self.win = w;
-            NovaplotApp::follow_folder(self, from, to);
-            // A canvas window keeps the folder it was opened on.
-            if let WindowKind::Canvas(f) = &mut self.windows[w].kind {
-                let rest = f
-                    .strip_prefix(from)
-                    .filter(|r| !from.is_empty() && (r.is_empty() || r.starts_with('/')));
-                match (rest, to) {
-                    (Some(rest), Some(to)) => *f = format!("{to}{rest}"),
-                    (Some(_), None) if !folders.contains(f) => {
-                        *f = from.rsplit_once('/').map_or("", |(p, _)| p).to_owned();
-                    }
-                    _ => {}
-                }
-            }
-        }
-        self.win = here;
+        NovaplotApp::follow_folder(self, from, to);
     }
 
     fn select_columns(&mut self, book: usize, cols: Option<&[usize]>) -> Result<(), String> {

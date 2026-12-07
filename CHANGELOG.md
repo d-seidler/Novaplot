@@ -17,6 +17,7 @@ A clearer fit workbench, a reworked inspector, and a choice of where kept fits g
 - The README describes the full AI access (MCP) of the app.
 
 ### Fixed
+- When undo or redo removes a folder, its canvas windows now show the nearest remaining parent folder, or the top level.
 - On Windows, novaplot.exe, its shortcuts and every Novaplot window in the task switcher show the Novaplot icon.
 
 ## 0.1.0 (2026-12-06)

@@ -138,6 +138,7 @@ fn dock_back_command_in_the_document_window() {
 #[test]
 fn dropping_a_frame_on_another_canvas_window_moves_or_links_it() {
     let mut app = test_app();
+    app.session.new_folder("", "B").unwrap();
     let from = normal_graph_frame(&mut app);
     let other = open_window(&mut app, WindowKind::Canvas("B".into()));
     app.focused = 0;

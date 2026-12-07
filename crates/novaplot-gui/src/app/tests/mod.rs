@@ -158,6 +158,7 @@ mod tile_history;
 mod toolbar;
 mod toolbar_labels;
 mod undo_canvas;
+mod undo_folder_window;
 mod undo_worksheet;
 mod unit_conversion;
 mod update_check;
