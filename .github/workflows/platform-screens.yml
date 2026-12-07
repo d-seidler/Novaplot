@@ -22,7 +22,7 @@ jobs:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked -p novaplot
@@ -69,7 +69,7 @@ jobs:
               subprocess.run(command, env=env, check=True, timeout=60)
               if not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                   raise ValueError(f"Invalid PNG: {image}")
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
           name: platform-screens-${{ matrix.os }}
