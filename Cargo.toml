@@ -26,6 +26,7 @@ novaplot-gui = { path = "crates/novaplot-gui" }
 novaplot-session = { path = "crates/novaplot-session" }
 
 # External dependencies shared across crates
+png = "0.18"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = "1"
 sha2 = "0.11"

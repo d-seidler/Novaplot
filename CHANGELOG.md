@@ -3,6 +3,12 @@
 All notable changes are listed here. The in-app help ("What's new") and `docs/HELP.md` are
 generated from this file, so add an entry with every user-visible change.
 
+## Unreleased
+
+### Fixed
+
+- On Windows, novaplot.exe, its shortcuts and every Novaplot window in the task switcher show the Novaplot icon.
+
 ## 0.1.1 (2026-12-07)
 
 A clearer fit workbench, a reworked inspector, and a choice of where kept fits go.

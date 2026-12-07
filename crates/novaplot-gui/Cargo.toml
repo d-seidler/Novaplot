@@ -25,7 +25,7 @@ eframe = { version = "0.36", default-features = false, features = ["default_font
 egui_dock = "0.21"
 # Icon font (Phosphor, MIT) with its glyph names; the crate is MIT OR Apache-2.0.
 egui-phosphor = "0.14"
-png = "0.18"
+png.workspace = true
 rfd = "0.17"
 
 [lints]

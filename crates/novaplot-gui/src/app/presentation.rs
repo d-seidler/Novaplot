@@ -140,6 +140,9 @@ impl NovaplotApp {
             .with_title(self.window_label(win))
             .with_decorations(false)
             .with_inner_size(egui::vec2(900.0, 640.0));
+        if let Some(icon) = Self::app_icon() {
+            vp = vp.with_icon(icon);
+        }
         if self.auto_shot.is_none() {
             vp = vp.with_fullscreen(true);
         }

@@ -20,6 +20,8 @@ novaplot/
 └── apps/novaplot           # final desktop binary (thin wrapper around novaplot-gui)
 ```
 
+`apps/novaplot/build.rs` writes the Windows icon resource for the desktop binary.
+
 Dependency direction (no cycles, GUI at the top). A crate may only depend on crates in lower
 layers:
 
