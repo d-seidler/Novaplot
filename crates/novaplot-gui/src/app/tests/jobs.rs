@@ -119,14 +119,21 @@ fn a_running_job_shows_progress_and_can_be_cancelled() {
     let mut app = test_app();
     let before = app.session.project.clone();
     let (go, wait) = std::sync::mpsc::channel::<()>();
+    // The job reports when its progress is set, so the frame below never races the thread
+    // (a slow runner could draw before "Step 2" was set).
+    let (ready, progress_set) = std::sync::mpsc::channel::<()>();
     app.session
         .spawn_job("Slow work", JobKind::Run, &[], move |_, p| {
             p.set(0.4);
             p.set_text("Step 2");
+            let _ = ready.send(());
             let _ = wait.recv();
             p.check()?;
             Ok(Box::new(|_: &mut Session| Ok("done".to_owned())) as Apply)
         });
+    progress_set
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("the job starts and sets its progress");
     run_frame(&mut app, vec![]);
     let label = text_rect(&mut app, "Slow work · Step 2");
     // The window is usable: a command runs while the job works.
