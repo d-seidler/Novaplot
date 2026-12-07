@@ -112,6 +112,11 @@ pub(super) fn action(
             s.workbench_rename(row, arg_str(args, "fit_name")?.to_owned())?;
             json!({"row": row, "name": s.fit_workbench.as_ref().expect("open").rows[row].request.comparison.name})
         }
+        "set_destination" => {
+            let id = arg_str(args, "destination")?;
+            let message = s.workbench_set_destination(destination(id)?)?;
+            json!({"destination": id, "message": message})
+        }
         "set_columns" => {
             let columns: Vec<FitColumn> = serde_json::from_value(
                 args.get("columns")
@@ -259,4 +264,22 @@ fn diagnostics(row: usize, t: &FitTrial, threshold: f64, args: &Json) -> Result<
         }},
         "residual_view": view,
     }))
+}
+
+/// The destination of kept fits named `id` (`book`, `new_book`, `data_sheet`).
+pub(super) fn destination(
+    id: &str,
+) -> Result<novaplot_session::operations::FitDestination, String> {
+    use novaplot_session::operations::FitDestination;
+    FitDestination::ALL
+        .iter()
+        .copied()
+        .find(|d| d.key() == id)
+        .ok_or_else(|| {
+            let ids: Vec<&str> = FitDestination::ALL.iter().map(|d| d.key()).collect();
+            format!(
+                "Unknown destination '{id}'. Destinations: {}.",
+                ids.join(", ")
+            )
+        })
 }

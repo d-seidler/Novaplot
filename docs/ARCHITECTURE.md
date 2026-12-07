@@ -367,7 +367,11 @@ residuals in the middle, a side bar (formula, fit options, parameters, results) 
 of fits below, as egui panels inside the tab, filled by QOL-01…05; `app/fit_workbench.rs` handles its events. The floating fit dialog
 keeps working until the panels replace it. Fit by hand (QOL-03) is `fit_handles.rs`: a table of
 parameter names gives a model its handles (`hand_model`, `HandModel::drag`, slider ranges);
-`FitWorkbench::excluded` lists points left out, masked in a copy of the project for the fit.
+Where a kept fit goes is `FitWorkbench::destination`, stored in the record as
+`FitOptions::destination` (`FitDestination`: the data's book, a new book via
+`Operation::new_book`, or also per-row fit and residual columns appended to the data sheet via
+`Operation::append_columns`); a rerun writes them in place, and `Session::fit_record_places`
+says where they are. `FitWorkbench::excluded` lists points left out, masked in a copy of the project for the fit.
 The graph view paints the start curve, range, exclusions and current result over the source
 plot. Handle and range drags commit on release. The gesture edits share the Undo timeline
 while the workbench is open and leave the project's saved state unchanged.

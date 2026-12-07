@@ -81,7 +81,7 @@ pub use diffraction::{
     ReflectionKind, RockingOptions, SeriesOptions, SizeStrainOptions, StripKa2Options, XrdStep,
 };
 pub use filter::{FilterOp, FilterOptions};
-pub use fit::{FitKind, FitOp, FitOptions, FitParamOptions};
+pub use fit::{FitDestination, FitKind, FitOp, FitOptions, FitParamOptions};
 pub use fit_evaluate::{
     EvaluateFitOp, EvaluationKind, EvaluationOptions, EvaluationPoints, EvaluationTarget,
 };
@@ -312,6 +312,18 @@ pub trait Operation: Sync {
     /// table keeps hand-filled h, k, l columns.
     fn keep_on_rerun(&self, old: &Workbook, new: &mut Workbook) {
         let _ = (old, new);
+    }
+    /// The new columns go after the last column of the input sheet instead of after its first
+    /// input column (default: after the input column).
+    fn append_columns(&self, options: &Json) -> bool {
+        let _ = options;
+        false
+    }
+    /// The new sheets go into a new workbook named after this prefix (`Fit` → `Fit1`)
+    /// instead of the input sheet's workbook (default: the input sheet's workbook).
+    fn new_book(&self, options: &Json) -> Option<&'static str> {
+        let _ = options;
+        None
     }
     /// Updates display objects that refer to the recomputed output sheets.
     fn after_rerun(&self, project: &mut Project, previous: &OperationRecord) {
@@ -554,11 +566,17 @@ impl Session {
     ) -> OpResult<OpOutcome> {
         let operation = operation(op)?;
         let (_, cols, _) = inputs.resolve(&self.project)?;
-        let at = cols[0] + 1;
+        let append = operation.append_columns(&options);
+        let book = operation.new_book(&options);
         let label = operation.undo_label(&options);
         let options = operation.recorded_options(options, &mut output);
         self.transact(&label, None, move |s| {
             let sheet = s.project.sheet_pos(inputs.sheet).expect("resolved above");
+            let at = if append {
+                s.project.workbooks[sheet].columns.len()
+            } else {
+                cols[0] + 1
+            };
             let mut names = Vec::new();
             let mut placed = Vec::new();
             for (k, mut column) in output.columns.into_iter().enumerate() {
@@ -572,7 +590,10 @@ impl Session {
                 names.push(short);
                 placed.push(at + k);
             }
-            let new_sheets = s.add_output_sheets(sheet, output.sheets);
+            let new_sheets = match book {
+                Some(prefix) => s.add_output_book(prefix, output.sheets),
+                None => s.add_output_sheets(sheet, output.sheets),
+            };
             let sheet = s.project.sheet_pos(inputs.sheet).expect("still there");
             let output_sheets = new_sheets
                 .iter()
@@ -687,6 +708,34 @@ impl Session {
             r.inputs.sheet == wb.doc.id && r.outputs.contains(name)
                 || r.output_sheets.contains(&wb.doc.id)
         })
+    }
+
+    /// Adds `sheets` as a new workbook named `prefix` and the first free number (`Fit1`) at
+    /// the end of the project: the first is its first sheet, the others follow, each keeping
+    /// its sheet name (numbered if taken). Returns their indices.
+    fn add_output_book(&mut self, prefix: &str, sheets: Vec<Workbook>) -> Vec<usize> {
+        let book = crate::project::unique_name(
+            prefix,
+            self.project.workbooks.iter().map(|w| w.book_name()),
+        );
+        let mut taken: Vec<String> = Vec::new();
+        let mut out = Vec::new();
+        for mut new in sheets {
+            let name = crate::sheets::unique_sheet_name(new.sheet_name(), &taken);
+            if out.is_empty() {
+                new.name.clone_from(&book);
+                new.sheet.clone_from(&name);
+            } else {
+                new.name = crate::sheet_address(&book, &name);
+                new.sheet = String::new();
+            }
+            taken.push(name);
+            new.doc = Default::default();
+            self.project.workbooks.push(new);
+            out.push(self.project.workbooks.len() - 1);
+        }
+        self.project.assign_ids();
+        out
     }
 
     /// Adds `sheets` to the workbook of sheet `sheet`, after its last sheet, each named

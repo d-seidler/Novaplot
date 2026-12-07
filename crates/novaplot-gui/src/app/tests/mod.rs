@@ -46,6 +46,7 @@ mod export_preview;
 mod file_drop_targets;
 mod fit_by_hand;
 mod fit_compare;
+mod fit_destination;
 mod fit_evaluate;
 mod fit_followups;
 mod fit_modes;

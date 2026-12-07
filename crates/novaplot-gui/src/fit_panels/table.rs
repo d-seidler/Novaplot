@@ -6,8 +6,10 @@
 //! ([`FitWorkbench::sorted_rows`]); only the chosen column is kept here, in egui memory.
 
 use egui::{RichText, Ui};
+use novaplot_session::Project;
 use novaplot_session::fit_results::{FitColumn, ParamFormat};
 use novaplot_session::fit_workbench::FitWorkbench;
+use novaplot_session::operations::FitDestination;
 
 use crate::fit_view::FitEvent;
 use crate::icons::{
@@ -16,6 +18,90 @@ use crate::icons::{
 
 fn fmt(v: f64) -> String {
     novaplot_session::format_number(v)
+}
+
+/// The book and sheet of the data of `w`'s curve, and the name of its Y column.
+fn data_names(w: &FitWorkbench, project: &Project) -> (String, String, String) {
+    let plot = project
+        .graph(w.target.graph)
+        .and_then(|g| g.layers.get(w.target.layer))
+        .and_then(|l| l.plots.get(w.target.plot));
+    let sheet = plot.and_then(|p| project.source_sheet(&p.source));
+    match (plot, sheet) {
+        (Some(p), Some(wb)) => (
+            wb.book_name().to_owned(),
+            wb.sheet_name().to_owned(),
+            wb.column(&p.y_column)
+                .map_or_else(|| p.y_column.clone(), |c| c.meta.display_name().to_owned()),
+        ),
+        _ => (
+            "the data's book".into(),
+            "the data sheet".into(),
+            "Y".into(),
+        ),
+    }
+}
+
+/// Where `d` puts a kept fit of `w`'s curve, in a few words with the real names.
+fn destination_label(d: FitDestination, w: &FitWorkbench, project: &Project) -> String {
+    let (book, sheet, _) = data_names(w, project);
+    match d {
+        FitDestination::Book => format!("New sheets in {book}"),
+        FitDestination::NewBook => "A new book".into(),
+        FitDestination::DataSheet => format!("Columns of {book} › {sheet}"),
+    }
+}
+
+/// What keeping a fit of `w`'s curve adds with destination `d`, in full.
+pub(crate) fn destination_help(d: FitDestination, w: &FitWorkbench, project: &Project) -> String {
+    let (book, sheet, y) = data_names(w, project);
+    let sheets = "a report sheet (parameters and statistics) and a curve sheet (the fitted \
+                  curve the graph draws)";
+    match d {
+        FitDestination::Book => format!("Keep adds {sheets} to {book}."),
+        FitDestination::NewBook => {
+            format!("Keep creates a new book (Fit1, Fit2, …) with {sheets}.")
+        }
+        FitDestination::DataSheet => format!(
+            "Keep adds the columns \"Fit of {y}\" and \"Residual of {y}\" (one value per row) \
+             at the end of {book} › {sheet}, and {sheets} to {book}."
+        ),
+    }
+}
+
+/// "Keep to" and the destination of kept fits of `w`; for a workbench opened on a kept fit,
+/// a note that keeping replaces it in place.
+pub(crate) fn destination(ui: &mut Ui, w: &FitWorkbench, project: &Project) -> Option<FitEvent> {
+    let t = crate::theme::tokens(ui.ctx());
+    if w.record.is_some() {
+        ui.label(RichText::new("Keep replaces the kept fit in place").color(t.muted))
+            .on_hover_text(destination_help(w.destination, w, project));
+        return None;
+    }
+    let single = w.mode == novaplot_session::FitMode::Single;
+    let mut event = None;
+    ui.label("Keep to")
+        .on_hover_text("Where the results of a kept fit go.");
+    egui::ComboBox::from_id_salt("fit_destination")
+        .selected_text(destination_label(w.destination, w, project))
+        .show_ui(ui, |ui| {
+            for &d in FitDestination::ALL {
+                if d == FitDestination::DataSheet && !single {
+                    continue;
+                }
+                if ui
+                    .selectable_label(w.destination == d, destination_label(d, w, project))
+                    .on_hover_text(destination_help(d, w, project))
+                    .clicked()
+                    && w.destination != d
+                {
+                    event = Some(FitEvent::Destination(d));
+                }
+            }
+        })
+        .response
+        .on_hover_text(destination_help(w.destination, w, project));
+    event
 }
 
 /// Draws a bounded sample of the fitted grid, with increasing Y upwards.
@@ -153,9 +239,11 @@ fn sort_id() -> egui::Id {
 pub fn show(
     ui: &mut Ui,
     w: &FitWorkbench,
+    project: &Project,
     visible: &[FitColumn],
     threshold: f64,
 ) -> Option<FitEvent> {
+    let keep_help = destination_help(w.destination, w, project);
     if w.rows.is_empty() {
         ui.label(
             RichText::new("No fits yet. Each model you fit appears here, to compare them.").weak(),
@@ -254,7 +342,7 @@ pub fn show(
                     } else {
                         ui.label("");
                     }
-                    row_buttons(ui, i, &mut event);
+                    row_buttons(ui, i, &keep_help, &mut event);
                     for &col in visible {
                         let name = &t.request.comparison.name;
                         if matches!(col, FitColumn::Name | FitColumn::Function) {
@@ -372,10 +460,12 @@ pub fn show(
     event
 }
 
-fn row_buttons(ui: &mut Ui, row: usize, event: &mut Option<FitEvent>) {
+fn row_buttons(ui: &mut Ui, row: usize, keep_help: &str, event: &mut Option<FitEvent>) {
     if ui
         .button("Keep")
-        .on_hover_text("Add the report, the curve sheet and the fitted curve (one undo step).")
+        .on_hover_text(format!(
+            "{keep_help} The fitted curve is drawn in the graph (one undo step)."
+        ))
         .clicked()
     {
         *event = Some(FitEvent::Keep(row));

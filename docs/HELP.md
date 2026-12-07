@@ -1518,7 +1518,7 @@ Options of fitting a function to plotted data.
 
 | | Key | Description |
 |---|---|---|
-| **Essentials** |  | function, mode, weighting, x_min, x_max, curve_plot, residuals |
+| **Essentials** |  | function, mode, weighting, x_min, x_max, curve_plot, residuals, destination |
 | **Function** | `function` | Model id (Gauss, Lorentz, SmoothingSpline, …) or a user function of the project as user:<id>. (text; section Data) |
 | **Mode** | `mode` | Fit one curve, several datasets with shared parameters, or a surface to XYZ data. (one of: Single plot, Global (shared parameters), Surface z = f(x, y); section Data) |
 | **Weighting column** | `weighting` | Instrumental weighting: the column of the plot's worksheet that holds σ of each point (weight 1/σ²); empty: all points weigh the same. (text; section Data) |
@@ -1526,6 +1526,7 @@ Options of fitting a function to plotted data.
 | **X to** | `x_max` | Only points with X at or below this value are fitted; empty: no upper limit. (number or auto; section Data) |
 | **Draw fitted curve** | `curve_plot` | Adds the fitted curve to the layer of the fitted plot. (on/off; section Data) |
 | **Residuals** | `residuals` | The curve sheet also holds the residuals (data − fit) at the data's X (single fit). (on/off; section Data) |
+| **Results go to** | `destination` | Where the report and curve sheets go: the workbook of the data or a new workbook. "Columns in the data sheet" also adds the fitted value and the residual of each row at the end of the data's sheet (single fit; the sheets go into the data's workbook). (one of: Sheets in the data's book, New book, Columns in the data sheet; section Data) |
 | **Z column** | `z_column` | Surface response column. Empty uses the plotted Z or the first input column. (text; section Advanced) |
 | **Grid nodes per axis** | `grid` | Resolution of the fitted surface along X and Y. (integer -9223372036854775808…9223372036854775807; section Advanced) |
 | **Contour graphs** | `contour` | Draw contours of the fitted surface and residuals when keeping the fit. (on/off; section Advanced) |
@@ -2025,6 +2026,7 @@ highlights anything, so graphs stay calm; colour bars can be selected, moved, re
 from a quick menu.
 
 ### Changed
+- Choose where a kept fit goes with **Keep to** beside the table of fits: new sheets in the data's book (as before), a new book, or the columns "Fit of …" and "Residual of …" at the end of the data sheet. The Keep button's tooltip and the message after keeping name the sheets and columns it added.
 - The fit workbench is laid out more clearly: a bar on top with the model picker (search, suggestions, polynomial degree), Auto fit and the Fit button; the curve and its residuals fill the middle; the model's formula, parameters and results are in a side bar, with weights, X range, exclusion rules and robust fitting under **Fit options**; the table of fits is below.
 - Graph properties now scroll together below the object tree, with search and the most-used settings first. Small groups show their rows directly.
 - The object tree uses short part names such as Line, Font and Tick labels.

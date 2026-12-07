@@ -76,6 +76,8 @@ pub enum FitEvent {
     DragHandle(novaplot_session::fit_handles::HandleKind, f64, f64),
     /// Set or clear the fit range after interacting with a range marker.
     SetRange(Option<(f64, f64)>),
+    /// Choose where kept fits put their results.
+    Destination(novaplot_session::operations::FitDestination),
     /// Close the workbench and remove its graph overlay.
     Close,
     /// Exclude these points of the curve from the fit, or include them again.
@@ -166,7 +168,12 @@ pub fn show(
         .default_size(150.0)
         .size_range(70.0..=500.0)
         .show(ui, |ui| {
-            heading(ui, "Fits");
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Fits").strong());
+                ui.separator();
+                set(crate::fit_panels::table::destination(ui, w, project));
+            });
             egui::ScrollArea::vertical()
                 .id_salt("fit_table_scroll")
                 .auto_shrink([false, false])
@@ -174,6 +181,7 @@ pub fn show(
                     set(crate::fit_panels::table::show(
                         ui,
                         w,
+                        project,
                         &prefs.fit_columns(),
                         prefs.fit_outlier_threshold,
                     ));

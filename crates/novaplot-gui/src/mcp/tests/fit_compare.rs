@@ -201,3 +201,38 @@ fn validation_on_a_second_graph_follows_edits_to_its_response_column() {
         tried["request"]["validation"],
     );
 }
+
+/// A client chooses where kept fits go and reads where a keep put them.
+#[test]
+fn destination_is_set_read_and_reported() {
+    let mut h = Headless(Session::new(Project::demo()));
+    let got = call(
+        &mut h,
+        json!({"action":"get","graph":0,"plot":1,"function":"Line"}),
+    );
+    assert_eq!(got["destination"], "book");
+    call(&mut h, json!({"action":"try"}));
+    let set = call(
+        &mut h,
+        json!({"action":"set_destination","destination":"new_book"}),
+    );
+    assert_eq!(set["destination"], "new_book");
+    assert_eq!(
+        call(&mut h, json!({"action":"get"}))["destination"],
+        "new_book"
+    );
+    let books = h.0.project.workbooks.len();
+    let kept = call(
+        &mut h,
+        json!({"action":"keep","row":0,"destination":"data_sheet"}),
+    );
+    let places = kept["kept_to"].as_str().unwrap();
+    assert!(places.contains("columns Fit of"), "{places}");
+    assert_eq!(h.0.project.workbooks.len(), books + 2);
+    let (error, msg) = tool(
+        &mut h,
+        "fit_workbench",
+        json!({"action":"set_destination","destination":"elsewhere"}),
+    );
+    assert!(error && msg.contains("new_book"), "{msg}");
+}

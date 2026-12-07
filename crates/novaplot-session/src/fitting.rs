@@ -535,10 +535,30 @@ impl Session {
         plot: usize,
         trial: &FitTrial,
     ) -> OpResult<FitOutcome> {
+        self.fit_commit_to(graph, layer, plot, trial, Default::default())
+    }
+
+    /// [`fit_commit`](Self::fit_commit) with the results going to `destination` (the
+    /// data's book, a new book, or also columns of the data sheet).
+    pub fn fit_commit_to(
+        &mut self,
+        graph: usize,
+        layer: usize,
+        plot: usize,
+        trial: &FitTrial,
+        destination: crate::operations::FitDestination,
+    ) -> OpResult<FitOutcome> {
         self.project.assign_ids();
         let sheets = single_fit_sheets(&self.project, graph, layer, plot, trial)?;
+        let columns = if destination == crate::operations::FitDestination::DataSheet {
+            fit_value_columns(&self.project, graph, layer, plot, trial)?
+        } else {
+            Vec::new()
+        };
         let g = self.graph(graph)?;
-        let options = crate::operations::FitOptions::single(g.doc.id, layer, plot, &trial.request);
+        let mut options =
+            crate::operations::FitOptions::single(g.doc.id, layer, plot, &trial.request);
+        options.destination = destination;
         let inputs = fit_inputs(
             &self.project,
             graph,
@@ -554,7 +574,7 @@ impl Session {
             message,
         } = sheets;
         let output = crate::operations::Output {
-            columns: Vec::new(),
+            columns,
             sheets: vec![report, curve],
             message: message.clone(),
             warnings: Vec::new(),
@@ -904,6 +924,83 @@ pub(crate) fn single_fit_sheets(
         }
     }
     Ok(sheets)
+}
+
+/// The fitted value and the residual (data − fit) of each row of the data sheet of plot
+/// `plot` (layer `layer`, graph `graph`) for `trial`, as two columns for the end of that
+/// sheet: the model is evaluated at every row's X, also of rows left out of the fit.
+pub(crate) fn fit_value_columns(
+    project: &Project,
+    graph: usize,
+    layer: usize,
+    plot: usize,
+    trial: &FitTrial,
+) -> OpResult<Vec<Column>> {
+    let p = project
+        .graphs
+        .get(graph)
+        .and_then(|g| g.layers.get(layer))
+        .and_then(|l| l.plots.get(plot))
+        .ok_or_else(|| format!("Graph {graph} has no plot layer:{layer}/plot:{plot}."))?;
+    let sheet = project
+        .source_sheet(&p.source)
+        .ok_or_else(|| format!("The worksheet {} of the plot is missing.", p.source))?;
+    let y_col = sheet
+        .column(&p.y_column)
+        .ok_or_else(|| format!("Worksheet {} has no column '{}'.", p.source, p.y_column))?;
+    let ys = y_col.to_f64_vec();
+    if project
+        .source_values(&p.source, &p.y_column)
+        .is_some_and(|v| v.len() != ys.len())
+    {
+        return Err(
+            "This plot draws only some rows of its sheet (a group), so its fit cannot be added \
+             as columns of the sheet. Keep it to sheets in the data's book or a new book."
+                .into(),
+        );
+    }
+    let xs = project
+        .source_sheet(p.x_sheet())
+        .and_then(|wb| wb.column(&p.x_column))
+        .map(|c| padded(c.to_f64_vec(), ys.len()))
+        .ok_or_else(|| format!("Worksheet {} has no column '{}'.", p.x_sheet(), p.x_column))?;
+    let xs = &xs[..ys.len()];
+    let fit: Vec<f64> = if let Some(curve) = &trial.nonparametric {
+        curve.eval(xs)
+    } else {
+        let f = crate::fit_modes::mode_function(project, &trial.request.function)?;
+        let desc = f.desc();
+        (desc.curve)(&scale_x(xs, trial.x_scale), &trial.result.params)
+    };
+    let residual: Vec<f64> = ys.iter().zip(&fit).map(|(y, f)| y - f).collect();
+    let data = if y_col.meta.long_name.is_empty() {
+        p.y_column.clone()
+    } else {
+        y_col.meta.long_name.clone()
+    };
+    let comment = format!(
+        "{} fit of {data}, evaluated at the X of each row.",
+        trial.function
+    );
+    let mut columns = vec![
+        column(
+            0,
+            &format!("Fit of {data}"),
+            ColumnRole::Y,
+            Column::from_f64(fit),
+        ),
+        column(
+            1,
+            &format!("Residual of {data}"),
+            ColumnRole::Y,
+            Column::from_f64(residual),
+        ),
+    ];
+    for c in &mut columns {
+        c.meta.units.clone_from(&y_col.meta.units);
+        c.meta.comments.clone_from(&comment);
+    }
+    Ok(columns)
 }
 
 /// The two offsets used by the fitted curve's shaded error band.

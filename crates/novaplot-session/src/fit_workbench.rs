@@ -78,6 +78,8 @@ pub struct FitWorkbench {
     /// The record of the fit the workbench was opened on ("Change parameters…",
     /// [`Session::workbench_open_record`]): keeping a row replaces that fit in place.
     pub record: Option<usize>,
+    /// Where a kept fit puts its results; for a fit opened from a record, that record's.
+    pub destination: crate::operations::FitDestination,
     pub(crate) next_row_number: usize,
     /// Running parameter contour job, if any.
     pub contour_job: Option<JobId>,
@@ -289,6 +291,7 @@ impl Session {
             model_picked: false,
             excluded: Vec::new(),
             record: None,
+            destination: Default::default(),
             next_row_number: 1,
             contour_job: None,
             contour: None,
@@ -324,6 +327,7 @@ impl Session {
                 crate::FitMode::Global
             })?;
             let w = self.fit_workbench.as_mut().expect("just opened");
+            w.destination = o.destination;
             w.options = o;
             w.record = Some(record);
             return Ok(());
@@ -345,6 +349,7 @@ impl Session {
         w.excluded.clone_from(&request.excluded);
         w.request = request;
         w.record = Some(record);
+        w.destination = o.destination;
         w.model_picked = true;
         self.workbench_count_points();
         Ok(())
@@ -515,7 +520,9 @@ impl Session {
             .ok_or_else(|| format!("The table of fits has no row {row}."))?;
         let record = w.record;
         self.check_mode_record(t, record)?;
-        let json = serde_json::to_value(&t.options).map_err(|e| e.to_string())?;
+        let mut options = t.options.clone();
+        options.destination = mode_destination(w.destination);
+        let json = serde_json::to_value(&options).map_err(|e| e.to_string())?;
         let inputs = t.inputs.clone();
         let output = if t.revision == self.revision() && record.is_none() {
             t.output.clone()
@@ -567,17 +574,16 @@ impl Session {
                     crate::fitting::fit_inputs(&self.project, g, &[(l, p)], &t.request.weights)?
                 }
             };
-            (
-                FitOptions::single(w.target.graph, l, p, &t.request),
-                inputs,
-                record.is_none().then(|| t.clone()),
-                None,
-            )
+            let mut options = FitOptions::single(w.target.graph, l, p, &t.request);
+            options.destination = w.destination;
+            (options, inputs, record.is_none().then(|| t.clone()), None)
         } else {
             let t = w.mode_rows.get(row).ok_or_else(missing)?;
             self.check_mode_record(t, record)?;
+            let mut options = t.options.clone();
+            options.destination = mode_destination(w.destination);
             (
-                t.options.clone(),
+                options,
                 t.inputs.clone(),
                 None,
                 (t.revision == self.revision() && record.is_none()).then(|| t.output.clone()),
@@ -597,6 +603,7 @@ impl Session {
         docs.sort_unstable();
         docs.dedup();
         let label = format!("Keep {} fit", options.function);
+        let destination = options.destination;
         let json = serde_json::to_value(options).map_err(|e| e.to_string())?;
         self.workbench_stop();
         let id = self.spawn_job(label, JobKind::Run, &docs, move |project, progress| {
@@ -605,7 +612,13 @@ impl Session {
                 output
             } else if let Some(trial) = single {
                 let sheets = crate::fitting::single_fit_sheets(project, g, l, p, &trial)?;
+                let columns = if destination == crate::operations::FitDestination::DataSheet {
+                    crate::fitting::fit_value_columns(project, g, l, p, &trial)?
+                } else {
+                    Vec::new()
+                };
                 Output {
+                    columns,
                     sheets: vec![sheets.report, sheets.curve],
                     message: sheets.message,
                     ..Default::default()
@@ -622,6 +635,61 @@ impl Session {
         });
         self.fit_workbench.as_mut().expect("open").running = Some(id);
         Ok(id)
+    }
+
+    /// Sets where kept fits put their results. A workbench opened on a kept fit replaces
+    /// that fit in place, so its destination cannot change.
+    pub fn workbench_set_destination(
+        &mut self,
+        destination: crate::operations::FitDestination,
+    ) -> OpResult {
+        let w = self
+            .fit_workbench
+            .as_mut()
+            .ok_or("The fit workbench is not open.")?;
+        if w.record.is_some() && w.destination != destination {
+            return Err("This workbench replaces a kept fit in place; its results stay where they are. Open the fit workbench on the data to keep a fit elsewhere.".into());
+        }
+        w.destination = destination;
+        Ok(format!("Kept fits go to: {}.", destination.label()))
+    }
+
+    /// Where the kept fit of record `record` put its results, for a message: "report
+    /// FitNL1 and curve FitNLCurve1 in Book1; columns Fit of B, Residual of B at the end of
+    /// Book1 › Data". `None` if the record does not exist.
+    pub fn fit_record_places(&self, record: usize) -> Option<String> {
+        let r = self.project.operations.get(record)?;
+        let sheets: Vec<&crate::Workbook> = r
+            .output_sheets
+            .iter()
+            .filter_map(|&id| self.project.sheet(id))
+            .collect();
+        let mut parts = Vec::new();
+        if let Some(first) = sheets.first() {
+            let names: Vec<&str> = sheets.iter().map(|w| w.sheet_name()).collect();
+            let what = match names.as_slice() {
+                [report, curve] => format!("report {report} and curve {curve}"),
+                _ => format!("sheets {}", names.join(", ")),
+            };
+            parts.push(format!("{what} in {}", first.book_name()));
+        }
+        if !r.outputs.is_empty()
+            && let Some(wb) = self.project.sheet(r.inputs.sheet)
+        {
+            let names: Vec<&str> = r
+                .outputs
+                .iter()
+                .filter_map(|c| wb.column(c))
+                .map(|c| c.meta.display_name())
+                .collect();
+            parts.push(format!(
+                "columns {} at the end of {} › {}",
+                names.join(", "),
+                wb.book_name(),
+                wb.sheet_name()
+            ));
+        }
+        Some(parts.join("; "))
     }
 
     /// The workbench's curve as (graph index, layer, plot), or why there is none.
@@ -1027,15 +1095,21 @@ impl Session {
                     .get(r)
                     .is_some_and(|r| r.op == "fit")
             });
+        let destination = self
+            .fit_workbench
+            .as_ref()
+            .map(|w| w.destination)
+            .unwrap_or_default();
         let Some(record) = replace else {
-            return self.fit_commit(g, l, p, &trial);
+            return self.fit_commit_to(g, l, p, &trial, destination);
         };
-        let options = crate::operations::FitOptions::single(
+        let mut options = crate::operations::FitOptions::single(
             self.project.graphs[g].doc.id,
             l,
             p,
             &trial.request,
         );
+        options.destination = destination;
         let options = serde_json::to_value(&options).map_err(|e| e.to_string())?;
         let out = self.rerun_with(record, options)?;
         let curve_name = self.project.workbooks[out.sheets[1]].name.clone();
@@ -1241,6 +1315,15 @@ pub fn statistics(t: &FitTrial) -> Vec<(&'static str, f64)> {
         ("BIC", r.bic),
         ("Points", t.points as f64),
     ]
+}
+
+/// The destination of a global or surface fit: columns of the data sheet are made only by a
+/// single fit, so those fits keep their sheets in the data's book then.
+fn mode_destination(d: crate::operations::FitDestination) -> crate::operations::FitDestination {
+    match d {
+        crate::operations::FitDestination::DataSheet => crate::operations::FitDestination::Book,
+        d => d,
+    }
 }
 
 #[cfg(test)]

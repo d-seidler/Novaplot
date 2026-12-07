@@ -421,6 +421,14 @@ pub(crate) fn mode_inputs(ui: &mut Ui, project: &Project, w: &FitWorkbench) -> O
     if w.mode == FitMode::Odr {
         return event;
     }
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.strong("Fits");
+        ui.separator();
+        if let Some(e) = super::table::destination(ui, w, project) {
+            event = Some(e);
+        }
+    });
     event.or_else(|| super::table::mode_rows(ui, w))
 }
 

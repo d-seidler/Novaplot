@@ -104,6 +104,26 @@ impl From<FitParamOptions> for ParamSpec {
     }
 }
 
+/// Where a kept fit puts its results.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FitDestination {
+    /// The report and curve sheets go into the workbook of the fitted data.
+    #[default]
+    Book,
+    /// The report and curve sheets go into a new workbook.
+    NewBook,
+    /// The fitted value and the residual of each row are added as columns at the end of the
+    /// data's sheet (single fit); the report and curve sheets go into the data's workbook.
+    DataSheet,
+}
+
+novaplot_core::choice_enum!(FitDestination {
+    Book => ("book", "Sheets in the data's book"),
+    NewBook => ("new_book", "New book"),
+    DataSheet => ("data_sheet", "Columns in the data sheet"),
+});
+
 /// Options of [`FitOp`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -162,6 +182,9 @@ pub struct FitOptions {
     pub excluded: Vec<usize>,
     /// Single-curve comparison settings, including the row name.
     pub comparison: crate::fit_compare::FitComparison,
+    /// Where the results go: sheets in the data's book, a new book, or (single fit) also
+    /// columns of fitted values and residuals in the data sheet.
+    pub destination: FitDestination,
 }
 
 impl Default for FitOptions {
@@ -192,12 +215,13 @@ impl Default for FitOptions {
             band_simultaneous: false,
             excluded: Vec::new(),
             comparison: Default::default(),
+            destination: FitDestination::Book,
         }
     }
 }
 
 novaplot_core::inspectable!(FitOptions, "Curve fit", "Options of fitting a function to plotted data.", {
-    essentials ["function", "mode", "weighting", "x_min", "x_max", "curve_plot", "residuals"]
+    essentials ["function", "mode", "weighting", "x_min", "x_max", "curve_plot", "residuals", "destination"]
     props {
         function: "Function", "Model id (Gauss, Lorentz, SmoothingSpline, …) or a user function of the project as user:<id>.", section = Data;
         mode: "Mode", "Fit one curve, several datasets with shared parameters, or a surface to XYZ data.", section = Data;
@@ -209,6 +233,7 @@ novaplot_core::inspectable!(FitOptions, "Curve fit", "Options of fitting a funct
         x_max: "X to", "Only points with X at or below this value are fitted; empty: no upper limit.", section = Data;
         curve_plot: "Draw fitted curve", "Adds the fitted curve to the layer of the fitted plot.", section = Data;
         residuals: "Residuals", "The curve sheet also holds the residuals (data − fit) at the data's X (single fit).", section = Data;
+        destination: "Results go to", "Where the report and curve sheets go: the workbook of the data or a new workbook. \"Columns in the data sheet\" also adds the fitted value and the residual of each row at the end of the data's sheet (single fit; the sheets go into the data's workbook).", section = Data;
         smoothing: "Smoothing p", "Smoothing spline parameter from 0 (weighted line) to 1 (interpolate). The default is 1/(1 + h³/6), where h is the mean spacing of distinct X values.", section = Advanced;
         center_scale: "Center and scale", "Fit polynomial coefficients in z = (x − mean)/std.", section = Advanced;
         robust: "Robust fitting", "LAR and Bisquare reduce the influence of points with large residuals.", section = Advanced;
@@ -602,7 +627,7 @@ impl Operation for FitOp {
             });
         }
         let (g, plots) = o.target(project, inputs)?;
-        let (report, mut curve, message) = match o.mode {
+        let (report, mut curve, message, columns) = match o.mode {
             FitKind::Surface => unreachable!(),
             FitKind::Single => {
                 let (l, p) = plots[0];
@@ -610,13 +635,18 @@ impl Operation for FitOp {
                     fit_trial(project, g, l, p, &o.request(), &o.fitted, Some(progress))
                 })?;
                 let s = single_fit_sheets(project, g, l, p, &trial)?;
-                (s.report, s.curve, s.message)
+                let columns = if o.destination == FitDestination::DataSheet {
+                    crate::fitting::fit_value_columns(project, g, l, p, &trial)?
+                } else {
+                    Vec::new()
+                };
+                (s.report, s.curve, s.message, columns)
             }
             FitKind::Global => {
                 let t = progress.analysis(0.0, 1.0, |p| {
                     global_trial(project, g, &o.global_request(&plots), &o.fitted, Some(p))
                 })?;
-                (t.report, t.curve, t.message)
+                (t.report, t.curve, t.message, Vec::new())
             }
         };
         if o.mode == FitKind::Single && !o.residuals {
@@ -627,11 +657,19 @@ impl Operation for FitOp {
             });
         }
         Ok(Output {
-            columns: Vec::new(),
+            columns,
             sheets: vec![report, curve],
             message,
             warnings: Vec::new(),
         })
+    }
+    fn append_columns(&self, _options: &Json) -> bool {
+        true
+    }
+    fn new_book(&self, options: &Json) -> Option<&'static str> {
+        (read_options::<FitOptions>(options)
+            .is_ok_and(|o| o.destination == FitDestination::NewBook))
+        .then_some("Fit")
     }
     fn recorded_options(&self, mut options: Json, output: &mut Output) -> Json {
         let Some(report) = output.sheets.first() else {

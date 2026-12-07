@@ -442,6 +442,7 @@ pub(super) fn call(host: &mut dyn Host, name: &str, args: &Json) -> Result<Optio
                 "curve_sheet": s.project.workbooks[out.curve_sheet].name,
                 "curve_plot": out.curve_plot.to_string(),
                 "record": out.record,
+                "kept_to": out.record.and_then(|r| s.fit_record_places(r)),
             });
             host.on_tool_call(name, &out.message);
             pretty(&report)
@@ -1064,7 +1065,7 @@ fn keep_mode_tool(
         return Err("The fit row belongs to another plot.".into());
     }
     let out = s.workbench_keep_mode(row)?;
-    let result = json!({"record":out.record,"mode":mode.id(),"report_sheet":s.project.workbooks[out.sheets[0]].name,"sheets":out.sheets.iter().map(|&i|&s.project.workbooks[i].name).collect::<Vec<_>>(),"message":out.message});
+    let result = json!({"record":out.record,"kept_to":s.fit_record_places(out.record),"mode":mode.id(),"report_sheet":s.project.workbooks[out.sheets[0]].name,"sheets":out.sheets.iter().map(|&i|&s.project.workbooks[i].name).collect::<Vec<_>>(),"message":out.message});
     host.on_tool_call(name, &out.message);
     Ok(pretty(&result))
 }
@@ -1536,6 +1537,12 @@ fn fit_workbench_tool(host: &mut dyn Host, name: &str, args: &Json) -> Result<St
     let action = arg_str(args, "action")?;
     let poll_contour = action == "get_contour" && !host.runs_view_commands();
     let s = host.session();
+    if action == "keep"
+        && let Some(id) = args.get("destination").and_then(Json::as_str)
+        && s.fit_workbench.is_some()
+    {
+        s.workbench_set_destination(super::fit_compare::destination(id)?)?;
+    }
     if matches!(action, "try" | "keep") {
         let mut a = args.clone();
         let current = s.fit_workbench.as_ref();
@@ -1736,7 +1743,7 @@ fn fit_workbench_tool(host: &mut dyn Host, name: &str, args: &Json) -> Result<St
                 Err(e) => json!(e),
             };
             return Ok(pretty(&json!({
-                "mode":w.mode.id(),"graph": graph,
+                "mode":w.mode.id(),"graph": graph,"destination": w.destination.key(),
                 "curve": format!("layer:{}/plot:{}", w.target.layer, w.target.plot),
                 "table": super::fit_compare::table(w, s.prefs.get().fit_outlier_threshold),
                 "best_by_aic": w.best_by_aic(),

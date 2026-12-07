@@ -78,6 +78,8 @@ mod stat_tests;
 mod stats_ops;
 pub mod styles;
 #[cfg(test)]
+mod tests_fit_destination;
+#[cfg(test)]
 mod tests_fit_outputs;
 mod tf_ops;
 mod timeseries_ops;

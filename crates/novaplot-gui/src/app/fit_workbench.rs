@@ -176,7 +176,11 @@ impl NovaplotApp {
                 match self.session.workbench_keep_mode(row) {
                     Ok(out) => {
                         self.sync_tabs(counts.0, counts.1);
-                        self.info(out.message);
+                        let places = self
+                            .session
+                            .fit_record_places(out.record)
+                            .map_or_else(String::new, |p| format!(" Kept to {p}."));
+                        self.info(format!("{}{places}", out.message));
                     }
                     Err(e) => self.fit_failed(e),
                 }
@@ -237,6 +241,11 @@ impl NovaplotApp {
                 }
             }
             FitEvent::CancelContour => self.session.workbench_cancel_contour(),
+            FitEvent::Destination(d) => {
+                if let Err(e) = self.session.workbench_set_destination(d) {
+                    self.fail(e);
+                }
+            }
             FitEvent::Keep(row) => {
                 let (g0, b0) = (
                     self.session.project.graphs.len(),
@@ -245,7 +254,11 @@ impl NovaplotApp {
                 match self.session.workbench_keep(row) {
                     Ok(out) => {
                         self.sync_tabs(g0, b0);
-                        self.info(out.message);
+                        let places = out
+                            .record
+                            .and_then(|r| self.session.fit_record_places(r))
+                            .map_or_else(String::new, |p| format!(" Kept to {p}."));
+                        self.info(format!("{}{places}", out.message));
                     }
                     Err(e) => self.fail(e),
                 }
