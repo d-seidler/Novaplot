@@ -9,8 +9,6 @@ pub(super) fn note_edit_id(id: DocId) -> Id {
     Id::new(("note_edit", id))
 }
 
-/// Width (points) a note in a canvas frame is laid out at before it is scaled to its frame.
-pub(super) const NOTE_REFERENCE_WIDTH: f32 = 480.0;
 /// On-screen body text size (points) below which a scaled note tells how to read it.
 const READABLE_NOTE_PX: f32 = 6.0;
 /// Steps per doubling the scale of a note in a frame is rounded down to, so that resizing a
@@ -21,15 +19,11 @@ const MIN_SCALE: f32 = 1.0 / 64.0;
 /// Largest scale a note in a frame grows to (a short note in a big frame is not a poster).
 const MAX_SCALE: f32 = 3.0;
 
-/// The layout of a note in a canvas frame, kept in egui's temporary memory: its height at
-/// [`NOTE_REFERENCE_WIDTH`] for one text, and the scale at which the text, wrapped at the
-/// width of a body size, fits that body.
+/// The fitted layout of a note in canvas units, shared across canvas zoom levels.
 #[derive(Debug, Clone, Copy)]
 struct NoteFit {
-    /// Hash of the text and the reference width the height was measured for.
+    /// Identity of the note content and layout settings.
     key: Id,
-    /// Height (points) of the note laid out at [`NOTE_REFERENCE_WIDTH`], margins included.
-    height: f32,
     /// The body size `scale` was found for.
     size: egui::Vec2,
     /// Scale at which all of the note fits into `size`.
@@ -51,6 +45,13 @@ impl Viewer<'_> {
     /// frame, tab: the reading view) it is drawn at its own size and scrolls. The editor is
     /// always at the note's own size.
     pub(super) fn note_ui(&mut self, ui: &mut Ui, i: usize, fit: bool) {
+        let fit = fit.then(|| (ui.available_rect_before_wrap().size(), 1.0));
+        self.show_note(ui, i, fit);
+    }
+
+    /// Fit in canvas units so moving through fractional screen positions during a pinch
+    /// cannot change the wrapping or the measured height used to choose the base scale.
+    pub(super) fn show_note(&mut self, ui: &mut Ui, i: usize, fit: Option<(egui::Vec2, f32)>) {
         let Some(note) = self.project.notes.get(i) else {
             return;
         };
@@ -65,8 +66,8 @@ impl Viewer<'_> {
 
         // Rendered: a click on the text (not on a link) starts editing.
         let mut bg = ui.interact(body, edit_id.with("bg"), egui::Sense::click());
-        let open = if fit {
-            let scale = self.note_scale(ui, i, body.size());
+        let open = if let Some((canvas_size, zoom)) = fit {
+            let scale = self.note_scale(ui, i, canvas_size) * quantized(zoom);
             let on_screen = ctx
                 .layer_transform_to_global(ui.layer_id())
                 .map_or(1.0, |t| t.scaling)
@@ -138,8 +139,7 @@ impl Viewer<'_> {
     /// The scale at which all of note `i`, wrapped at the frame's width, fits a frame body of
     /// `size`: the largest step (at most [`MAX_SCALE`]) whose layout at `size.x` is not taller
     /// than `size.y`. A larger scale means larger text and so more lines at the same width, so
-    /// the steps are bisected. The note laid out once at [`NOTE_REFERENCE_WIDTH`] (kept per
-    /// text) gives a scale that fits for sure (wider lines only need fewer rows) to start from.
+    /// the steps are bisected.
     fn note_scale(&self, ui: &mut Ui, i: usize, size: egui::Vec2) -> f32 {
         let Some(note) = self.project.notes.get(i) else {
             return 1.0;
@@ -148,36 +148,19 @@ impl Viewer<'_> {
         let key = Id::new((
             note.text.as_str(),
             self.prefs.note_font_size.to_bits(),
+            ui.pixels_per_point().to_bits(),
             self.revision,
         ));
         let kept = ui.ctx().data(|d| d.get_temp::<NoteFit>(id));
         if let Some(fit) = kept.filter(|f| f.key == key && f.size == size) {
             return fit.scale;
         }
-        let height = match kept.filter(|f| f.key == key) {
-            Some(fit) => fit.height,
-            None => self.note_height(ui, &note.text, NOTE_REFERENCE_WIDTH, 1.0),
-        };
         // A little room to spare: the drawn body is clipped by the frame's border and resize edge,
         // and rounded margins and glyph widths do not scale exactly.
         let room = egui::vec2(size.x - 2.0, size.y * 0.98 - 2.0);
         let mut fits = |s: f32| self.note_height(ui, &note.text, room.x, s) <= room.y;
-        // Lower end: the reference layout scaled into the frame (made smaller while glyph
-        // widths and rounded margins that do not scale exactly still overflow).
-        let mut lo = quantized(
-            (size.x / NOTE_REFERENCE_WIDTH)
-                .min(size.y / height.max(1.0))
-                .min(MAX_SCALE),
-        );
-        for _ in 0..4 {
-            if lo <= MIN_SCALE || fits(lo) {
-                break;
-            }
-            lo = quantized(lo * 0.9);
-        }
-        // Bisect the steps between `lo` (fits) and `MAX_SCALE`.
         let step = |s: f32| (s.log2() * SCALE_STEPS).round() as i32;
-        let (mut a, mut b) = (step(lo), step(quantized(MAX_SCALE)) + 1);
+        let (mut a, mut b) = (step(MIN_SCALE), step(quantized(MAX_SCALE)) + 1);
         while b - a > 1 {
             let m = (a + b) / 2;
             if fits((m as f32 / SCALE_STEPS).exp2()) {
@@ -186,13 +169,8 @@ impl Viewer<'_> {
                 b = m;
             }
         }
-        let scale = (a as f32 / SCALE_STEPS).exp2().max(lo);
-        let fit = NoteFit {
-            key,
-            height,
-            size,
-            scale,
-        };
+        let scale = (a as f32 / SCALE_STEPS).exp2();
+        let fit = NoteFit { key, size, scale };
         ui.ctx().data_mut(|d| d.insert_temp(id, fit));
         scale
     }
@@ -200,7 +178,7 @@ impl Viewer<'_> {
     /// Height (points) of `text` wrapped at `width` points with its sizes times `scale`, drawn
     /// nowhere.
     fn note_height(&self, ui: &mut Ui, text: &str, width: f32, scale: f32) -> f32 {
-        let rect = egui::Rect::from_min_size(ui.max_rect().min, egui::vec2(width, f32::INFINITY));
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, f32::INFINITY));
         let mut measure = ui.new_child(
             egui::UiBuilder::new()
                 .id_salt(("note_measure", width.to_bits(), scale.to_bits()))

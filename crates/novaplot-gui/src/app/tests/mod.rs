@@ -94,6 +94,7 @@ mod multi_window;
 mod navigation;
 mod next_hints;
 mod note_editor;
+mod note_zoom;
 mod notes;
 mod notices;
 mod o2_fixes;
