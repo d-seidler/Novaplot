@@ -2010,12 +2010,6 @@ Options of the process capability analysis (Cp, Cpk, Pp, Ppk, Cpm).
 
 ## What's new
 
-## Unreleased
-
-### Fixed
-
-- On Windows, novaplot.exe, its shortcuts and every Novaplot window in the task switcher show the Novaplot icon.
-
 ## 0.1.1 (2026-12-07)
 
 A clearer fit workbench, a reworked inspector, and a choice of where kept fits go.
@@ -2028,6 +2022,9 @@ A clearer fit workbench, a reworked inspector, and a choice of where kept fits g
 - Set the step or explicit tick positions from the tick marks or labels. Axis settings also let you anchor evenly spaced ticks at a first value.
 - Switch between Style and Data & legend in the plot inspector header.
 - The README describes the full AI access (MCP) of the app.
+
+### Fixed
+- On Windows, novaplot.exe, its shortcuts and every Novaplot window in the task switcher show the Novaplot icon.
 
 ## 0.1.0 (2026-12-06)
 
