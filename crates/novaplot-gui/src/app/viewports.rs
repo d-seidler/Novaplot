@@ -178,8 +178,10 @@ impl NovaplotApp {
         } else if self.focused > win {
             self.focused -= 1;
         }
-        if self.win >= self.windows.len() {
+        if self.win == win {
             self.win = 0;
+        } else if self.win > win {
+            self.win -= 1;
         }
         self.note_document_windows();
     }

@@ -684,6 +684,7 @@ impl NovaplotApp {
     /// were deleted, reordered, renamed or restored by undo (found by their ids). Frames
     /// follow their documents by id by themselves.
     pub(super) fn retarget_tabs(&mut self) {
+        self.follow_existing_folders();
         // Documents added outside an operation get their ids now.
         self.session.project.assign_ids();
         let now = DocIds::of(&self.session.project);

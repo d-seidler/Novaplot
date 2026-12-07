@@ -45,6 +45,7 @@ fn headless_windows_and_overview() {
 #[test]
 fn list_open_focus_move_close_and_dock_back_windows() {
     let mut app = test_app();
+    session_mut(&mut app).new_folder("", "Figures").unwrap();
     let mut input = input_in(&app, 0, vec![]);
     input.viewports.insert(
         egui::ViewportId::ROOT,
@@ -198,6 +199,7 @@ fn list_open_focus_move_close_and_dock_back_windows() {
 #[test]
 fn window_argument_routes_shown_folder_commands_and_screenshots() {
     let mut app = test_app();
+    session_mut(&mut app).new_folder("", "Sample A").unwrap();
     run_frame(&mut app, vec![]);
 
     // Open canvas window 2 on "Sample A" and document window 3 on Graph1.
