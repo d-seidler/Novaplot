@@ -77,6 +77,7 @@ mod import_to_graph;
 mod inspector_changed_mark;
 mod inspector_layout;
 mod inspector_menu;
+mod inspector_rework;
 mod jobs;
 mod linked_hover;
 mod linked_selection;

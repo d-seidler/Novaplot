@@ -279,7 +279,7 @@ impl Section {
 /// A frequently changed property, addressed relative to the selected object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Essential {
-    /// Existing property key, optionally preceded by child path segments.
+    /// Property key, optionally preceded by child segments or `../` for the parent.
     pub path: &'static str,
     /// Short contextual label when the child's own label would be ambiguous.
     pub label: Option<&'static str>,
@@ -289,6 +289,17 @@ impl Essential {
     /// Relative object path and property key for existing property accessors.
     pub fn parts(self) -> (&'static str, &'static str) {
         self.path.rsplit_once('/').unwrap_or(("", self.path))
+    }
+
+    /// Object owning this property when the essential is shown for `selection`.
+    pub fn owner_path(self, selection: &ObjectPath) -> Option<ObjectPath> {
+        let (part, _) = self.parts();
+        if part == ".." {
+            return selection.parent();
+        }
+        let mut owner = selection.clone();
+        owner.0.extend(ObjectPath::parse(part).0);
+        Some(owner)
     }
 }
 
@@ -879,7 +890,8 @@ impl<T> NoDefault<T> for &DefaultProbe<T> {
 ///   section (default `"General"`).
 ///   A property may supply `get = …` and `set = …` functions for custom storage.
 /// - `essentials ["color", "child/width" => "Line width"]` before `props` gives the pinned
-///   property paths in order. A choice can override them with `variants "kind" { "scatter"
+///   property paths in order. Use `"../key"` for a property on the parent. A choice can
+///   override them with `variants "kind" { "scatter"
 ///   => ["symbol/size"]; }`. An omitted list is empty.
 /// - Integer fields may specify a displayed unit, e.g. `int_suffix = " min"`.
 /// - A property's optional final `section = Appearance` (or Data, Layout, Advanced)

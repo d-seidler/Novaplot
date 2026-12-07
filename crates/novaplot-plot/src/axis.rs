@@ -285,7 +285,7 @@ impl Default for Ticks {
 }
 
 inspectable!(Ticks, "Tick marks", "Short lines marking values along an axis.", {
-    essentials ["visible", "direction", "length", "color"]
+    essentials ["../major_increment" => "Step", "../minor_count" => "Minor per step", "../tick_values" => "Ticks at", "visible", "direction", "length", "color"]
     props {
         visible: "Show", "Draw these tick marks.", section = Appearance;
         direction: "Direction", "Whether ticks point into the plot, away from it, or both.", section = Appearance;
@@ -424,7 +424,7 @@ inspectable!(TickTableRow, "Table row", "Displays the value of a worksheet colum
 });
 
 inspectable!(TickLabels, "Tick labels", "Numbers written next to the major ticks.", {
-    essentials ["visible", "format", "decimals", "rotation", "font/size"]
+    essentials ["../major_increment" => "Step", "../tick_values" => "Ticks at", "visible", "format", "decimals", "rotation", "font/size"]
     props {
         visible: "Show", "Write values next to the major ticks.", section = Appearance;
         format: "Format", "Number format of the labels: automatic, decimal, scientific (×10ⁿ), engineering (×10³ⁿ) or SI prefix (k, M, µ). Automatic switches to scientific for very large or small values.", group = "Format", section = Appearance;
@@ -711,6 +711,34 @@ pub fn derived_ticks(
     if !(a.is_finite() && b.is_finite()) || a == b {
         return None;
     }
+    // User positions are in the data's 2θ units even when the labels show d or q.
+    let positions =
+        crate::ticks::explicit_ticks(&axis.tick_values, lo, hi, minor_count).or_else(|| {
+            axis.tick_anchor.filter(|v| v.is_finite()).map(|anchor| {
+                crate::ticks::anchored_ticks(
+                    lo,
+                    hi,
+                    axis.major_increment,
+                    anchor,
+                    minor_count,
+                    target,
+                )
+            })
+        });
+    if let Some(positions) = positions {
+        let mut major: Vec<_> = positions
+            .major
+            .iter()
+            .map(|&v| axis.show_as.value_at(v, axis.wavelength))
+            .collect();
+        major.sort_by(f64::total_cmp);
+        let shown = crate::ticks::TickSet {
+            step: crate::ticks::min_spacing(&major),
+            major,
+            minor: Vec::new(),
+        };
+        return Some((positions, shown));
+    }
     let shown = crate::ticks::compute_ticks(Scale::Linear, a, b, None, minor_count, target);
     let at = |v: &[f64]| -> Vec<f64> {
         v.iter()
@@ -778,8 +806,18 @@ pub struct Axis {
     pub margin: f64,
     /// Distance between major ticks (`None` = automatic).
     pub major_increment: Option<f64>,
+    /// Reference position for evenly spaced major ticks, in data units.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tick_anchor: Option<f64>,
+    /// Explicit major tick positions in data units, separated by commas or whitespace.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tick_values: String,
     /// Number of minor ticks between two major ticks.
     pub minor_count: i64,
+    /// Use this spacing when the axis is on the opposite edge. Older files always
+    /// mirrored the primary axis, even if they stored a different step on this edge.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_tick_spacing: bool,
     /// Axis line.
     pub line: LineStyle,
     /// Major tick marks.
@@ -841,7 +879,10 @@ impl Axis {
             reverse: false,
             margin: 4.0,
             major_increment: None,
+            tick_anchor: None,
+            tick_values: String::new(),
             minor_count: 1,
+            own_tick_spacing: false,
             line: LineStyle::solid(Color::BLACK, 1.0),
             major_ticks: Ticks::major(),
             minor_ticks: Ticks::minor(),
@@ -874,6 +915,14 @@ impl Axis {
         self.min.is_some() && self.max.is_some()
     }
 
+    fn set_tick_spacing(&mut self, step: Option<f64>, minor: i64) {
+        if self.major_increment != step || self.minor_count != minor {
+            self.major_increment = step;
+            self.minor_count = minor;
+            self.own_tick_spacing = step.is_some() || minor != 1;
+        }
+    }
+
     /// The compiled formulas of a [`Scale::Custom`] axis: `None` for other scales, an error
     /// message if the formulas are invalid (the axis is then drawn linear).
     pub fn custom_scale(&self) -> Option<Result<crate::CustomScale, String>> {
@@ -890,7 +939,7 @@ impl Default for Axis {
 
 inspectable!(Axis, "Axis", "Scale, range, ticks, labels and title along one edge of a layer.", {
     display = |a| format!("{} axis", a.side.name());
-    essentials ["min", "max", "scale", "title/text" => "Title", "major_increment", "minor_count", "display_unit"]
+    essentials ["min", "max", "scale", "major_increment", "minor_count", "title/text" => "Title", "display_unit"]
     props {
         visible: "Show", "Draw this axis.", section = Appearance;
         scale: "Scale", "How values map to positions (linear, log, date/time…). Options: linear, logarithmic, reciprocal, probability (%), logit, symmetric log, square root, date/time or a custom formula. Linear axes of date/time columns show dates automatically.", group = "Scale", section = Data;
@@ -911,9 +960,11 @@ inspectable!(Axis, "Axis", "Scale, range, ticks, labels and title along one edge
         margin: "Auto margin", "Padding around the data when the range is automatic.",
             kind = PropKind::percent(0.0, 50.0), group = "Scale", section = Advanced;
         major_increment: "Major step", "Distance between major ticks. Auto chooses 1, 2 or 5 × 10ⁿ.",
-            kind = PropKind::OptFloat { min: 0.0, max: f64::INFINITY, step: 0.1, unit: "" }, group = "Ticks", section = Appearance;
-        minor_count: "Minor ticks", "Number of minor ticks between two major ticks.",
-            kind = PropKind::Int { min: 0, max: 20 }, group = "Ticks", section = Appearance;
+            kind = PropKind::OptFloat { min: 0.0, max: f64::INFINITY, step: 0.1, unit: "" }, group = "Tick values", set = |a: &mut Axis, step| a.set_tick_spacing(step, a.minor_count), section = Data;
+        minor_count: "Minor ticks per step", "Number of minor ticks between two major ticks.",
+            kind = PropKind::Int { min: 0, max: 20 }, group = "Tick values", set = |a: &mut Axis, minor| a.set_tick_spacing(a.major_increment, minor), section = Data;
+        tick_anchor: "First tick", "On linear and square-root scales, place major ticks at this value and whole steps on either side. Auto uses multiples of the step.", group = "Tick values", section = Data;
+        tick_values: "Ticks at", "Major tick positions in data units, separated by spaces or commas. A list overrides the step and first tick. Invalid entries are skipped.", group = "Tick values", section = Data;
     }
     children {
         line => "line",

@@ -4,6 +4,7 @@
 //! from the [`Inspect`] implementations of the plot model, so every part of a plot and every
 //! property is reachable, and new properties appear automatically.
 
+mod header;
 mod layout;
 pub(crate) use layout::{essentials, heading, restore_sections, saved_sections, search, settings};
 
@@ -15,7 +16,7 @@ use egui::{RichText, Ui};
 use novaplot_core::props::{Inspect, ObjectPath, PropKind, PropSpec, PropValue, Value};
 use novaplot_plot::{Graph, PlotKind};
 
-use crate::graph_view::{ObjectNames, part_name};
+use crate::graph_view::{ObjectNames, short_part_name, tree_name};
 
 /// Persistent inspector UI state.
 #[derive(Debug, Default)]
@@ -181,7 +182,7 @@ pub const TREE_HEIGHT: f32 = 220.0;
 /// (a section that folds away) and the properties of the selection.
 ///
 /// `data_note` describes the data of a selected plot (sheet!column with designations), shown
-/// above its properties. A derived curve's header includes a link to its analysis.
+/// in the header tooltip. A derived curve's header includes a link to its analysis.
 pub fn show(
     ui: &mut Ui,
     names: ObjectNames<'_>,
@@ -205,18 +206,7 @@ pub fn show(
         };
     }
 
-    breadcrumb_bar(ui, &names, selection, &mut events, result_line);
-    let Some(obj) = selection.resolve(graph) else {
-        ui.label("The selected object no longer exists.");
-        return events;
-    };
-    let others: Vec<_> = also_selected
-        .iter()
-        .filter_map(|path| path.resolve(graph))
-        .collect();
-    search(ui, state);
-    essentials(ui, obj, selection, &others, state, &mut events);
-    ui.separator();
+    breadcrumb_bar(ui, &names, selection, &mut events);
 
     // The object tree: its own section that can be folded away; its height (dragged at its
     // lower edge) is kept in `state.tree_height`, which the window remembers.
@@ -282,10 +272,34 @@ pub fn show(
         .auto_shrink([false, false])
         .id_salt(("inspector_body", selection))
         .show(ui, |ui| {
-            if let Some(note) = data_note {
-                ui.label(RichText::new(note).small())
-                    .on_hover_text("Sheet!column and designation of each column the plot uses.");
+            let Some(obj) = selection.resolve(graph) else {
+                ui.label("The selected object no longer exists.");
+                return;
+            };
+            let others: Vec<_> = also_selected
+                .iter()
+                .filter_map(|p| p.resolve(graph))
+                .collect();
+            header::show(
+                ui,
+                obj,
+                &tree_name(&names, selection, obj),
+                selection,
+                state,
+                data_note,
+            );
+            if let Some(draw) = result_line {
+                draw(ui);
             }
+            search(ui, state);
+            layout::graph_essentials(
+                ui,
+                graph,
+                (obj, selection),
+                (&others, also_selected),
+                state,
+                &mut events,
+            );
             settings(ui, obj, selection, &others, state, &mut events);
         });
     events
@@ -296,40 +310,42 @@ fn breadcrumb_bar(
     names: &ObjectNames<'_>,
     selection: &ObjectPath,
     events: &mut Vec<InspectorEvent>,
-    result_line: Option<&mut dyn FnMut(&mut Ui)>,
 ) {
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        if ui
-            .link(names.graph().display_name())
-            .on_hover_text("Select the whole graph")
-            .clicked()
-        {
-            events.push(InspectorEvent::Select(ObjectPath::root()));
-        }
-        let mut p = ObjectPath::root();
-        for seg in &selection.0 {
-            p = p.child(seg.clone());
-            if seg == "axes" {
-                continue;
-            }
-            if p.resolve(names.graph()).is_none() {
-                break;
-            }
-            ui.label("›");
-            let name = names.label(&p);
-            if ui
-                .link(&name)
-                .on_hover_text(format!("Select {name}"))
-                .clicked()
-            {
-                events.push(InspectorEvent::Select(p.clone()));
-            }
-        }
-        if let Some(draw) = result_line {
-            draw(ui);
-        }
-    });
+    egui::ScrollArea::horizontal()
+        .id_salt("inspector_breadcrumb")
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .stick_to_right(true)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                if ui
+                    .link(names.graph().display_name())
+                    .on_hover_text("Select the whole graph")
+                    .clicked()
+                {
+                    events.push(InspectorEvent::Select(ObjectPath::root()));
+                }
+                let mut p = ObjectPath::root();
+                for seg in &selection.0 {
+                    p = p.child(seg.clone());
+                    if seg == "axes" {
+                        continue;
+                    }
+                    if p.resolve(names.graph()).is_none() {
+                        break;
+                    }
+                    ui.label("›");
+                    let name = names.label(&p);
+                    if ui
+                        .link(&name)
+                        .on_hover_text(format!("Select {name}"))
+                        .clicked()
+                    {
+                        events.push(InspectorEvent::Select(p.clone()));
+                    }
+                }
+            })
+        });
 }
 
 /// `true` if the object has a "visible" property that is off (hidden plots, axes, legends,
@@ -416,7 +432,7 @@ fn tree(
     events: &mut Vec<InspectorEvent>,
     depth: usize,
 ) {
-    let name = names.label(path);
+    let name = tree_name(names, path, obj);
     let plot = is_plot(path);
     // Field plots expose the map, contour and colour scale as individual editable parts.
     let owner = crate::graph_view::plot_at(path)
@@ -905,7 +921,7 @@ pub(crate) fn prop_widget(
                     out = Some(if auto {
                         Value::Auto
                     } else {
-                        Value::Float(if min > 0.0 {
+                        Value::Float(if min > 0.0 || spec.key == "major_increment" {
                             min.max(1.0).min(max)
                         } else {
                             0.0f64.clamp(min, max)
@@ -1033,8 +1049,7 @@ fn float_drag(
 }
 
 /// The value an automatic (`Auto`) property currently has, for properties where that is
-/// known: `min`/`max` of an axis (`layer:N/axes/<side>`) give the range the axis is drawn
-/// with. Unticking "Auto" keeps that value as the fixed one instead of jumping to a default.
+/// known. The axis limits and major step come from the current layer geometry.
 ///
 /// `layers` is the current layer geometry of `graph` if a view has it (see
 /// [`crate::graph_view::with_cached_layers`]); otherwise the scene is built here.
@@ -1045,7 +1060,7 @@ pub fn current_auto_value(
     key: &str,
     layers: Option<&[novaplot_plot::scene::LayerGeometry]>,
 ) -> Option<f64> {
-    if key != "min" && key != "max" {
+    if !matches!(key, "min" | "max" | "major_increment") {
         return None;
     }
     let [layer, axes, side] = path.0.as_slice() else {
@@ -1073,18 +1088,27 @@ pub fn current_auto_value(
         }
     };
     // The layer whose geometry this axis sets (a linked axis sets another layer's range).
-    let map = layers
+    let (map, step) = layers
         .iter()
         .find_map(|g| {
             (g.x_axis == (li, side))
-                .then_some(&g.x)
-                .or((g.y_axis == (li, side)).then_some(&g.y))
+                .then_some((&g.x, g.x_step))
+                .or((g.y_axis == (li, side)).then_some((&g.y, g.y_step)))
         })
         .or_else(|| {
             let g = layers.get(li)?;
-            Some(if side.is_horizontal() { &g.x } else { &g.y })
+            Some(if side.is_horizontal() {
+                (&g.x, g.x_step)
+            } else {
+                (&g.y, g.y_step)
+            })
         })?;
-    let v = if key == "min" { map.lo } else { map.hi };
+    let v = match key {
+        "min" => map.lo,
+        "max" => map.hi,
+        _ if step > 0.0 => step,
+        _ => return None,
+    };
     v.is_finite().then_some(v)
 }
 

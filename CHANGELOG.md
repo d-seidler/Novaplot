@@ -19,6 +19,10 @@ highlights anything, so graphs stay calm; colour bars can be selected, moved, re
 from a quick menu.
 
 ### Changed
+- Graph properties now scroll together below the object tree, with search and the most-used settings first. Small groups show their rows directly.
+- The object tree uses short part names such as Line, Font and Tick labels.
+- Set the step or explicit tick positions from the tick marks or labels. Axis settings also let you anchor evenly spaced ticks at a first value.
+- Switch between Style and Data & legend in the plot inspector header.
 - UniPlot is now called Novaplot. Projects saved as .uniplot still open and are saved as .novaplot; settings move to ~/.novaplot.
 - Select **Result of …** beside a sheet or curve name to inspect its analysis, visit its source or change its parameters.
 - Graph object labels identify the plot, quantity and coordinate system throughout the inspector and picking tools. MCP `get_object_tree` includes the same label alongside each path.
