@@ -51,6 +51,7 @@ mod report_create;
 mod report_send;
 mod role_guesses;
 mod schema;
+mod screenshot_windows;
 mod select_similar;
 mod sheet_display;
 mod sheets;

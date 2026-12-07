@@ -29,19 +29,47 @@ pub(super) fn window_hidden(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().visible()) == Some(false)
 }
 
+/// Is the window of viewport `vp_id` minimized or completely covered? Unknown counts as shown.
+fn viewport_hidden(ctx: &egui::Context, vp_id: egui::ViewportId) -> bool {
+    ctx.input(|i| i.raw.viewports.get(&vp_id).and_then(|v| v.visible())) == Some(false)
+}
+
 impl NovaplotApp {
     /// The part of a pass that runs without a frame: while the window is hidden, AI clients
     /// are answered here (else in [`frame`](Self::frame), after the preferences are applied).
+    ///
+    /// A screenshot fails only when the window it captures is hidden: a secondary window
+    /// that is shown (e.g. fullscreen in its own space) still draws while the main window is
+    /// covered, since the system then runs the main window's pass for it.
     pub(super) fn logic_pass(&mut self, ctx: &egui::Context) {
-        if window_hidden(ctx) {
-            self.serve_mcp(ctx);
-            ctx.data_mut(|d| d.remove::<Vec<egui::ViewportId>>(shot_vps_id()));
-            for (id, reply) in self.pending_shots.drain(..) {
+        if !window_hidden(ctx) {
+            return;
+        }
+        self.serve_mcp(ctx);
+        if self.pending_shots.is_empty() {
+            return;
+        }
+        let mut vps: Vec<egui::ViewportId> = ctx
+            .data(|d| d.get_temp::<Vec<egui::ViewportId>>(shot_vps_id()))
+            .unwrap_or_default();
+        ctx.data_mut(|d| d.remove::<Vec<egui::ViewportId>>(shot_vps_id()));
+        vps.resize(self.pending_shots.len(), egui::ViewportId::ROOT);
+        let mut kept_shots = Vec::new();
+        let mut kept_vps = Vec::new();
+        for ((id, reply), vp_id) in self.pending_shots.drain(..).zip(vps) {
+            if viewport_hidden(ctx, vp_id) {
                 let _ = reply.send(Some(mcp::screenshot_reply(
                     id,
                     Err(HIDDEN_SCREENSHOT.into()),
                 )));
+            } else {
+                kept_shots.push((id, reply));
+                kept_vps.push(vp_id);
             }
+        }
+        self.pending_shots = kept_shots;
+        if !kept_vps.is_empty() {
+            ctx.data_mut(|d| d.insert_temp(shot_vps_id(), kept_vps));
         }
     }
 
@@ -754,5 +782,16 @@ impl NovaplotApp {
 
     pub(crate) fn test_viewport_id(&self, win: usize) -> egui::ViewportId {
         self.windows[win].id
+    }
+
+    /// Runs one pass of the main window as the system does for it: [`Self::logic_pass`]
+    /// first, then the frame (also while the main window is hidden but another is shown).
+    pub(crate) fn test_root_pass(&mut self, input: egui::RawInput) {
+        let ctx = self.ctx.clone();
+        let mut out = ctx.run_ui(input, |ui| {
+            self.logic_pass(ui.ctx());
+            self.frame(ui);
+        });
+        out.textures_delta.clear();
     }
 }
