@@ -2010,6 +2010,13 @@ Options of the process capability analysis (Cp, Cpk, Pp, Ppk, Cpm).
 
 ## What's new
 
+## Unreleased
+
+### Fixed
+- Note text scales with its frame when zooming the workspace in or out, including above 100%.
+- When undo or redo removes a folder, its canvas windows now show the nearest remaining parent folder, or the top level.
+- AI clients can take a screenshot of a second window that is shown (for example fullscreen in its own space) while the main window is covered or minimized.
+
 ## 0.1.1 (2026-12-07)
 
 A clearer fit workbench, a reworked inspector, and a choice of where kept fits go.
@@ -2024,9 +2031,6 @@ A clearer fit workbench, a reworked inspector, and a choice of where kept fits g
 - The README describes the full AI access (MCP) of the app.
 
 ### Fixed
-- Note text scales with its frame when zooming the workspace in or out, including above 100%.
-- When undo or redo removes a folder, its canvas windows now show the nearest remaining parent folder, or the top level.
-- AI clients can take a screenshot of a second window that is shown (for example fullscreen in its own space) while the main window is covered or minimized.
 - On Windows, novaplot.exe, its shortcuts and every Novaplot window in the task switcher show the Novaplot icon.
 
 ## 0.1.0 (2026-12-06)
