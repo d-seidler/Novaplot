@@ -35,6 +35,7 @@ fn the_parameters_of_a_fit_are_shown() {
     let mut app = fitted_app();
     let w = app.session.fit_workbench.clone().unwrap();
     let t = &w.rows[0];
+    scroll_fit_side_to(&mut app, "Points");
     let drawn: Vec<String> = texts(&mut app).into_iter().map(|(t, _)| t).collect();
     let f = novaplot_session::format_number;
     for p in &t.parameters {
@@ -86,7 +87,7 @@ fn copy_puts_the_table_on_the_clipboard() {
         .parameters_text(0)
         .unwrap();
     assert!(expected.starts_with("Parameter\tValue\tStandard Error\tRelative Error (%)\n"));
-    let copy = text_rect(&mut app, "Copy").center();
+    let copy = scroll_fit_side_to(&mut app, "Copy").center();
     let button = |pressed| egui::Event::PointerButton {
         pos: copy,
         button: egui::PointerButton::Primary,

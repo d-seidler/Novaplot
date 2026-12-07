@@ -1,8 +1,8 @@
-//! The fit workbench tab (F-7 skeleton): the panels of the workbench around the session's
-//! [`FitWorkbench`] state. Data and model on the left, the curve with residuals in the middle,
-//! parameters on the right, the table of fits below. The panels are filled one by one
-//! (QOL-01…05); this file lays them out and wires the table: try a model, pick a row, keep
-//! it or remove it.
+//! The fit workbench tab: the panels of the workbench around the session's [`FitWorkbench`]
+//! state. A bar on top with the fit mode, the data, the model picker, auto fit and the Fit
+//! button; the curve with its residuals fills the middle; the side bar on the right holds the
+//! model's formula, the fit options (closed until needed), the parameters and the results; the
+//! table of fits is below. The panels (QOL-01…05) are in `fit_panels`; this file lays them out.
 
 use egui::{RichText, Ui};
 use novaplot_session::fit_workbench::FitWorkbench;
@@ -84,13 +84,11 @@ pub enum FitEvent {
     IncludeAll,
 }
 
-/// A titled slot of the workbench.
-fn slot(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
-    egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new(title).strong());
-        add(ui);
-    });
+/// The title of a section of the side bar.
+fn heading(ui: &mut Ui, title: &str) {
+    ui.add_space(6.0);
+    ui.label(RichText::new(title).strong());
+    ui.add_space(2.0);
 }
 
 /// Draws the workbench for `w` (the window keeps the model text in egui memory).
@@ -104,70 +102,126 @@ pub fn show(
         ui.label("Select a curve and choose Analysis › Fit workbench… to fit it here.");
         return None;
     };
-    if let Some(editor) = crate::fit_panels::editor::show(ui, project, w) {
-        return editor;
+    if crate::fit_panels::editor::is_open(ui.ctx()) {
+        let editor = egui::ScrollArea::vertical()
+            .id_salt("fit_editor_scroll")
+            .show(ui, |ui| crate::fit_panels::editor::show(ui, project, w))
+            .inner;
+        if let Some(editor) = editor {
+            return editor;
+        }
     }
+    let single = w.mode == novaplot_session::FitMode::Single;
     let mut event = None;
-    ui.horizontal_wrapped(|ui| {
-        for mode in novaplot_session::FitMode::ALL {
-            if ui.selectable_label(w.mode == mode, mode.label()).clicked() && w.mode != mode {
-                event = Some(FitEvent::Mode(mode));
-            }
+    let mut set = |e: Option<FitEvent>| {
+        if e.is_some() {
+            event = e;
         }
-    });
-    if let Some(e) = &w.error {
-        crate::notices::banner(ui, e);
+    };
+    egui::Panel::top("fit_workbench_bar")
+        .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 4)))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                for mode in novaplot_session::FitMode::ALL {
+                    if ui.selectable_label(w.mode == mode, mode.label()).clicked() && w.mode != mode
+                    {
+                        set(Some(FitEvent::Mode(mode)));
+                    }
+                }
+                if single {
+                    ui.separator();
+                    crate::fit_panels::inputs::summary(ui, w, project);
+                }
+            });
+            if single {
+                ui.add_space(2.0);
+                ui.horizontal(|ui| {
+                    ui.label("Model");
+                    set(crate::fit_panels::inputs::picker(ui, w, project));
+                    if let Some(m) = crate::fit_panels::suggest::chips(ui, w) {
+                        let mut r = w.request.clone();
+                        r.select_model(m);
+                        r.params = None;
+                        set(Some(FitEvent::SetRequest(r)));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        set(crate::fit_panels::inputs::run_controls(ui, w));
+                    });
+                });
+            }
+            if let Some(e) = &w.error {
+                crate::notices::banner(ui, e);
+            }
+        });
+    if !single {
+        egui::CentralPanel::default_margins().show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                set(crate::fit_panels::inputs::mode_inputs(ui, project, w));
+            });
+        });
+        return event;
     }
-    if w.mode != novaplot_session::FitMode::Single {
-        return event.or_else(|| crate::fit_panels::inputs::mode_inputs(ui, project, w));
-    }
-    ui.columns(3, |cols| {
-        slot(&mut cols[0], "Data", |ui| {
-            if let Some(e) = crate::fit_panels::inputs::data(ui, w, project) {
-                event = Some(e);
-            }
+    egui::Panel::bottom("fit_workbench_table")
+        .resizable(true)
+        .default_size(150.0)
+        .size_range(70.0..=500.0)
+        .show(ui, |ui| {
+            heading(ui, "Fits");
+            egui::ScrollArea::vertical()
+                .id_salt("fit_table_scroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    set(crate::fit_panels::table::show(
+                        ui,
+                        w,
+                        &prefs.fit_columns(),
+                        prefs.fit_outlier_threshold,
+                    ));
+                });
         });
-        slot(&mut cols[0], "Model", |ui| {
-            if let Some(e) = crate::fit_panels::inputs::model(ui, w, project) {
-                event = Some(e);
-            }
+    egui::Panel::right("fit_workbench_side")
+        .resizable(true)
+        .default_size(360.0)
+        .size_range(280.0..=640.0)
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("fit_side_scroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    heading(ui, "Model");
+                    set(crate::fit_panels::inputs::model_info(ui, w, project));
+                    ui.add_space(4.0);
+                    let summary = crate::fit_panels::inputs::options_summary(w);
+                    let title = match &summary {
+                        Some(s) => format!("Fit options · {s}"),
+                        None => "Fit options".to_owned(),
+                    };
+                    let options = egui::CollapsingHeader::new(title)
+                        .id_salt("fit_options")
+                        .show(ui, |ui| crate::fit_panels::inputs::options(ui, w, project))
+                        .body_returned
+                        .flatten();
+                    set(options);
+                    ui.separator();
+                    heading(ui, "Parameters");
+                    set(crate::fit_panels::params::show(ui, project, w));
+                    ui.separator();
+                    heading(ui, "Results");
+                    crate::fit_panels::params::results(ui, w);
+                    set(crate::fit_panels::compare::parameters(ui, w));
+                });
         });
-        slot(&mut cols[1], "Curve and residuals", |ui| {
-            // The current row first, then the rows ticked in the table (QOL-02).
-            let mut rows: Vec<usize> = w.current.into_iter().collect();
-            rows.extend(w.shown.iter().copied().filter(|r| Some(*r) != w.current));
-            if let Some(e) =
-                crate::fit_panels::curve::show(ui, project, w, &rows, prefs.fit_outlier_threshold)
-            {
-                event = Some(e);
-            }
-        });
-        slot(&mut cols[2], "Parameters", |ui| {
-            if let Some(e) = crate::fit_panels::compare::parameters(ui, w) {
-                event = Some(e);
-            }
-            if let Some(e) = crate::fit_panels::params::show(ui, project, w) {
-                event = Some(e);
-            }
-        });
-    });
-    slot(ui, "Fits", |ui| {
-        if let Some(e) =
-            crate::fit_panels::table::show(ui, w, &prefs.fit_columns(), prefs.fit_outlier_threshold)
-        {
-            event = Some(e);
-        }
-    });
-    ui.horizontal(|ui| {
-        if ui.button("New function…").clicked() {
-            crate::fit_panels::editor::new_function(ui.ctx(), project);
-        }
-        if let Some(id) = novaplot_session::user_function_id(&w.request.function)
-            && let Some(f) = project.user_functions.iter().find(|f| f.id == id)
-            && ui.button("Edit function…").clicked()
-        {
-            crate::fit_panels::editor::edit_function(ui.ctx(), f);
-        }
+    egui::CentralPanel::default_margins().show(ui, |ui| {
+        // The current row first, then the rows ticked in the table (QOL-02).
+        let mut rows: Vec<usize> = w.current.into_iter().collect();
+        rows.extend(w.shown.iter().copied().filter(|r| Some(*r) != w.current));
+        set(crate::fit_panels::curve::show(
+            ui,
+            project,
+            w,
+            &rows,
+            prefs.fit_outlier_threshold,
+        ));
     });
     event
 }

@@ -31,7 +31,7 @@ fn plot_frame(app: &mut NovaplotApp) -> PlotFrame {
     last_frame(&app.ctx).expect("the curve plot is drawn")
 }
 
-/// Clicks the Fit button of the Model panel (right of "Auto fit").
+/// Clicks the Fit button in the bar of the workbench (right of "Auto fit").
 fn click_fit(app: &mut NovaplotApp) {
     let auto = text_rect(app, "Auto fit");
     let fit = texts(app)
@@ -103,7 +103,15 @@ fn dragging_a_marker_changes_the_x_range() {
     assert!((lo - f.to_data(b).0).abs() < 1e-9 * (f.x.1 - f.x.0).max(1.0));
     assert_eq!(hi, f.x.1);
     assert!(w.points.clone().unwrap() < all);
-    text_rect(&mut app, &novaplot_session::format_number(lo));
+    // The fit options show the new range in their header and in the range field.
+    let lo = novaplot_session::format_number(lo);
+    assert!(
+        find_text(&mut app, |t| t.starts_with("Fit options")
+            && t.contains(&lo))
+        .is_some()
+    );
+    open_fit_options(&mut app);
+    text_rect(&mut app, &lo);
 }
 
 /// A click on a point excludes it (drawn hollow) and the next fit uses one point less;

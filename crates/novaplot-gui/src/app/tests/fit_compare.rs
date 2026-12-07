@@ -69,6 +69,7 @@ fn enabling_an_exclusion_rule_changes_the_next_fit() {
         threshold: 1.0,
     });
     app.session.workbench_set_request(r).unwrap();
+    open_fit_options(&mut app);
     click(&mut app, "Exclusion rules");
     click(&mut app, "Use");
     let w = app.session.fit_workbench.as_ref().unwrap();

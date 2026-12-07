@@ -17,8 +17,8 @@ fn two_models_are_tried_in_the_tab_and_one_is_kept() {
     assert!(open_tabs(&app).contains(&Tab::Fit));
     let before = app.session.project.clone();
 
-    // The model it opens with (the suggested best, QOL-04), then ExpDec1 typed into the
-    // model field.
+    // The model it opens with (the suggested best, QOL-04), then ExpDec1 picked in the
+    // model picker.
     let first = app
         .session
         .fit_workbench
@@ -31,16 +31,8 @@ fn two_models_are_tried_in_the_tab_and_one_is_kept() {
     let fit = text_rect(&mut app, "Fit");
     click_at(&mut app, fit.center(), 1);
     run_frame(&mut app, vec![]);
-    // The model field is above the table (which also shows the model now).
-    let field = texts(&mut app)
-        .into_iter()
-        .filter(|(t, _)| *t == first)
-        .map(|(_, r)| r)
-        .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
-        .expect("the model field");
-    click_at(&mut app, field.center(), 1);
-    keys(&mut app, egui::Key::A, egui::Modifiers::COMMAND);
-    type_text(&mut app, "ExpDec1");
+    // Pick ExpDec1 in the model picker of the bar.
+    pick_fit_model(&mut app, "ExpDec1");
     let fit = text_rect(&mut app, "Fit");
     click_at(&mut app, fit.center(), 1);
     run_frame(&mut app, vec![]);

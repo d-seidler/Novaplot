@@ -2025,6 +2025,7 @@ highlights anything, so graphs stay calm; colour bars can be selected, moved, re
 from a quick menu.
 
 ### Changed
+- The fit workbench is laid out more clearly: a bar on top with the model picker (search, suggestions, polynomial degree), Auto fit and the Fit button; the curve and its residuals fill the middle; the model's formula, parameters and results are in a side bar, with weights, X range, exclusion rules and robust fitting under **Fit options**; the table of fits is below.
 - Graph properties now scroll together below the object tree, with search and the most-used settings first. Small groups show their rows directly.
 - The object tree uses short part names such as Line, Font and Tick labels.
 - Set the step or explicit tick positions from the tick marks or labels. Axis settings also let you anchor evenly spaced ticks at a first value.

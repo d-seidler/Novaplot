@@ -260,7 +260,10 @@ fn contour(ui: &mut Ui, contour: &FitContour) {
     }
 }
 
+/// The residual checks of `trial` in one line (the verdict, the tests on hover) with the
+/// choice of residual view, then the histogram or normal Q–Q plot of the residuals if chosen.
 pub(super) fn residuals(ui: &mut Ui, trial: &FitTrial) {
+    let t = tokens(ui.ctx());
     let d = trial.diagnostics;
     let verdict = |random: Option<bool>| match random {
         Some(true) => "residuals look random",
@@ -272,37 +275,70 @@ pub(super) fn residuals(ui: &mut Ui, trial: &FitTrial) {
         Some(_) => "residuals look normal",
         None => "verdict unavailable",
     };
-    ui.small(format!(
-        "Durbin–Watson {} · {}",
+    let details = format!(
+        "Durbin–Watson {} · {}\nRuns test p {} · {}\nShapiro–Wilk p {} · {normality}\n\n\
+         Durbin–Watson checks serial correlation in source order (large-sample \
+         approximation); the runs test checks the sequence of signs of the residuals.",
         d.durbin_watson.map_or_else(|| "—".into(), fmt),
-        verdict(d.durbin_watson_random)
-    ))
-    .on_hover_text(
-        "Checks serial correlation in source order. The verdict uses a large-sample approximation.",
-    );
-    ui.small(format!(
-        "Runs test p {} · {}",
+        verdict(d.durbin_watson_random),
         d.runs.map_or_else(|| "—".into(), |r| fmt(r.p_value)),
-        verdict(d.runs.map(|r| r.p_value >= 0.05))
-    ))
-    .on_hover_text("Checks the sequence of signs of residuals in source order.");
-    ui.small(format!(
-        "Shapiro–Wilk p {} · {normality}",
-        d.shapiro_wilk_p.map_or_else(|| "—".into(), fmt)
-    ));
-
+        verdict(d.runs.map(|r| r.p_value >= 0.05)),
+        d.shapiro_wilk_p.map_or_else(|| "—".into(), fmt),
+    );
+    let misfit = d.durbin_watson_random == Some(false) || d.runs.is_some_and(|r| r.p_value < 0.05);
+    let random_known = d.durbin_watson_random.is_some() || d.runs.is_some();
+    let (text, color) = if misfit {
+        (
+            format!("{} Systematic misfit", crate::icons::IC_WARNING),
+            t.warning,
+        )
+    } else if random_known {
+        (
+            format!("{} Residuals look random", crate::icons::IC_SUCCESS),
+            t.muted,
+        )
+    } else {
+        ("Residual checks unavailable".to_owned(), t.muted)
+    };
     let id = ui.id().with("residual_distribution");
     let mut mode = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or_default();
     ui.horizontal_wrapped(|ui| {
-        ui.selectable_value(&mut mode, 0, "Residuals only");
-        ui.selectable_value(&mut mode, 1, "Histogram");
-        ui.selectable_value(&mut mode, 2, "Normal Q–Q");
+        for (i, label) in [(0, "Residuals only"), (1, "Histogram"), (2, "Normal Q–Q")] {
+            ui.selectable_value(&mut mode, i, label);
+        }
+        ui.separator();
+        let normal = match d.shapiro_wilk_p {
+            Some(p) if p < 0.05 => " · not normal",
+            Some(_) => " · normal",
+            None => "",
+        };
+        ui.add(egui::Label::new(RichText::new(format!("{text}{normal}")).color(color)).truncate())
+            .on_hover_text(format!(
+                "{details}\n\nA systematic misfit means another model may fit better."
+            ));
     });
     ui.data_mut(|d| d.insert_temp(id, mode));
     if mode != 0 {
         residual_distribution(ui, &trial.result.residuals, mode == 2);
     }
 }
+
+/// Height of the residual check line, and of the distribution plot under it if one is
+/// chosen: what the curve panel keeps free below the residual strip.
+pub(super) fn residuals_height(ui: &Ui) -> f32 {
+    let line = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+    let mode = ui
+        .data(|d| d.get_temp::<usize>(ui.id().with("residual_distribution")))
+        .unwrap_or_default();
+    if mode == 0 {
+        line
+    } else {
+        line + DISTRIBUTION_HEIGHT + 2.0 * line
+    }
+}
+
+/// Height of the histogram or Q–Q plot of the residuals.
+const DISTRIBUTION_HEIGHT: f32 = 100.0;
 
 fn residual_distribution(ui: &mut Ui, residuals: &[f64], qq: bool) {
     use novaplot_plot::stats::{bin_counts, bin_edges, qq_line, qq_points, sorted_finite};
@@ -311,7 +347,10 @@ fn residual_distribution(ui: &mut Ui, residuals: &[f64], qq: bool) {
         return;
     };
     let t = tokens(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 100.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        vec2(ui.available_width(), DISTRIBUTION_HEIGHT),
+        egui::Sense::hover(),
+    );
     let p = ui.painter_at(rect);
     p.rect_filled(rect, t.radius, t.window);
     let rect = rect.shrink(5.0);

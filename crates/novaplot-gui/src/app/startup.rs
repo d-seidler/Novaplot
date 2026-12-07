@@ -195,6 +195,17 @@ impl NovaplotApp {
                                         .options
                                         .function = id.into();
                                 }
+                                // `NOVAPLOT_FIT_TRY=1` fits the model once, to show results.
+                                if std::env::var("NOVAPLOT_FIT_TRY").is_ok()
+                                    && let Some(request) = self
+                                        .session
+                                        .fit_workbench
+                                        .as_ref()
+                                        .map(|w| w.request.clone())
+                                    && let Err(e) = self.session.workbench_try(request)
+                                {
+                                    self.fail(e);
+                                }
                                 self.open(Tab::Fit);
                             }
                             Err(e) => self.fail(e),

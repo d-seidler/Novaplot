@@ -362,8 +362,9 @@ curve sheet, curve plot; one undo step, no refit); `fit_plot` is both. The workb
 `fit_plot` with `try` / `keep` uses the same table; MCP `fit_workbench` reads it and calls the
 other workbench operations (remove, show, duplicate, exclude points, start values, refit,
 copy, close). The window shows it in `Tab::Fit`
-(`fit_view.rs`): slots for data, model, curve with residuals, parameters, and the table of
-fits, filled by QOL-01…05; `app/fit_workbench.rs` handles its events. The floating fit dialog
+(`fit_view.rs`): a bar on top (mode, data, model picker, auto fit, Fit), the curve with
+residuals in the middle, a side bar (formula, fit options, parameters, results) and the table
+of fits below, as egui panels inside the tab, filled by QOL-01…05; `app/fit_workbench.rs` handles its events. The floating fit dialog
 keeps working until the panels replace it. Fit by hand (QOL-03) is `fit_handles.rs`: a table of
 parameter names gives a model its handles (`hand_model`, `HandModel::drag`, slider ranges);
 `FitWorkbench::excluded` lists points left out, masked in a copy of the project for the fit.

@@ -11,18 +11,7 @@ fn choose_smoothing_spline_and_move_its_slider() {
     command(&mut app, Cmd::FitWorkbench).unwrap();
     run_frame(&mut app, vec![]);
 
-    let function = app
-        .session
-        .fit_workbench
-        .as_ref()
-        .unwrap()
-        .request
-        .function
-        .clone();
-    let field = text_rect(&mut app, &function);
-    click_at(&mut app, field.center(), 1);
-    keys(&mut app, egui::Key::A, egui::Modifiers::COMMAND);
-    type_text(&mut app, "smoothing spline");
+    search_fit_models(&mut app, "smoothing spline");
     let item = text_rect(&mut app, "Smoothing spline");
     click_at(&mut app, item.center(), 1);
     assert_eq!(

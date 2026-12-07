@@ -411,7 +411,8 @@ enum Pending {
 /// sheets are added to workbook `b` until it has sheet `s`),
 /// `NOVAPLOT_PALETTE=<query>`, `NOVAPLOT_FORMULA=<formula>` and
 /// `NOVAPLOT_FIT=<function id>[@<plot path>]` (fit workbench; `user` with the editor of a new
-/// user-defined function; with `NOVAPLOT_FIT_MODE=global|odr|surface` in that mode), `NOVAPLOT_DIALOG=<command id>` (the
+/// user-defined function; with `NOVAPLOT_FIT_MODE=global|odr|surface` in that mode; with
+/// `NOVAPLOT_FIT_TRY=1` the model fitted once, to show results), `NOVAPLOT_DIALOG=<command id>` (the
 /// command's dialog on the first sheet) and `NOVAPLOT_STATS=<test id>` (a statistics report on
 /// the first sheet's columns 2, 3, …) prepare the state first. Used for
 /// visual checks and docs.

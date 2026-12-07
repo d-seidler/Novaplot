@@ -18,9 +18,9 @@ use novaplot_session::{FitBand, Project};
 use crate::fit_panels::hand::{self, HandView, PREVIEW_POINTS};
 use crate::fit_view::FitEvent;
 
-/// Height of the curve plot.
+/// Smallest height of the curve plot; it grows with the panel.
 const PLOT_HEIGHT: f32 = 170.0;
-/// Height of the residual strip.
+/// Smallest height of the residual strip; it takes a quarter of the panel.
 const RESIDUAL_HEIGHT: f32 = 60.0;
 /// How close (in points) the pointer must be to a handle, marker or point to grab it.
 const GRAB: f32 = 8.0;
@@ -96,11 +96,15 @@ pub fn show(
     rows: &[usize],
     threshold: f64,
 ) -> Option<FitEvent> {
-    let mut event = band_controls(ui, w);
+    let mut event = None;
     let points = curve_points(project, w).unwrap_or_default();
     let excluded = points.iter().filter(|p| p.excluded).count();
     ui.horizontal_wrapped(|ui| {
+        if let Some(e) = band_controls(ui, w) {
+            event = Some(e);
+        }
         if excluded > 0 {
+            ui.separator();
             ui.label(RichText::new(format!("{excluded} excluded")).weak());
         }
         if !w.excluded.is_empty()
@@ -111,6 +115,26 @@ pub fn show(
         {
             event = Some(FitEvent::IncludeAll);
         }
+        if rows.len() > 1 {
+            ui.separator();
+            for (i, &r) in rows.iter().enumerate() {
+                if let Some(t) = w.rows.get(r) {
+                    ui.label(RichText::new(&t.request.comparison.name).color(curve_color(ui, i)));
+                }
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(
+                RichText::new("Drag handles · click points to exclude")
+                    .small()
+                    .weak(),
+            )
+            .on_hover_text(
+                "Drag a handle of the dashed start curve to move the start values, drag \
+                     the vertical markers to set the X range, click a point (or Shift-drag a \
+                     box) to leave it out of the fit.",
+            );
+        });
     });
     let curves: Vec<Arc<Result<FitCurve, String>>> = rows
         .iter()
@@ -128,15 +152,6 @@ pub fn show(
         ui.label(RichText::new("Fit a model to see the data with its curve and residuals.").weak());
         return event;
     }
-    if rows.len() > 1 {
-        ui.horizontal_wrapped(|ui| {
-            for (i, &r) in rows.iter().enumerate() {
-                if let Some(t) = w.rows.get(r) {
-                    ui.label(RichText::new(&t.request.comparison.name).color(curve_color(ui, i)));
-                }
-            }
-        });
-    }
     let hand = hand::view(ui, project, w);
     let current = w.current.and_then(|i| w.rows.get(i));
     let suggested: std::collections::HashSet<_> = current
@@ -151,7 +166,16 @@ pub fn show(
         points: &points,
         suggested: &suggested,
     };
-    if let Some(e) = plot.draw(ui) {
+    // The plot and its residual strip fill the panel above the residual checks.
+    let below = if current.is_some() {
+        super::compare::residuals_height(ui)
+    } else {
+        0.0
+    };
+    let room = ui.available_height() - below - 2.0 * ui.spacing().item_spacing.y;
+    let strip = (0.25 * room).max(RESIDUAL_HEIGHT);
+    let heights = ((room - strip).max(PLOT_HEIGHT), strip);
+    if let Some(e) = plot.draw(ui, heights) {
         event = Some(e);
     }
     if let Some(t) = current {
@@ -359,15 +383,15 @@ impl Plot<'_> {
     }
 
     /// Draws the curve plot and the residual strip; returns what the user did.
-    fn draw(&self, ui: &mut Ui) -> Option<FitEvent> {
+    fn draw(&self, ui: &mut Ui, (plot_height, strip_height): (f32, f32)) -> Option<FitEvent> {
         let t = crate::theme::tokens(ui.ctx());
         let width = ui.available_width();
         let (plot, response) = ui.allocate_exact_size(
-            egui::vec2(width, PLOT_HEIGHT),
+            egui::vec2(width, plot_height),
             egui::Sense::click_and_drag(),
         );
         let (strip, residual_response) = ui.allocate_exact_size(
-            egui::vec2(width, RESIDUAL_HEIGHT),
+            egui::vec2(width, strip_height),
             egui::Sense::click_and_drag(),
         );
         let painter = ui.painter_at(plot.union(strip));

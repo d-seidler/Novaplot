@@ -225,12 +225,9 @@ impl TabViewer for Viewer<'_> {
 
     fn scroll_bars(&self, tab: &Tab) -> [bool; 2] {
         // The canvas pans by itself; frames and tool pages scroll inside.
-        if *tab == Tab::Fit
-            && self
-                .fit
-                .is_some_and(|w| w.mode == novaplot_session::FitMode::Single)
-        {
-            return [false, true];
+        if *tab == Tab::Fit {
+            // The workbench lays out its own panels and scrolls inside them.
+            return [false, false];
         }
         let free = !matches!(tab, Tab::Workspace | Tab::Split);
         [free, free]

@@ -29,7 +29,7 @@ fn app_with_three_fits() -> NovaplotApp {
 }
 
 /// The function names of the table from top to bottom (the lowest text of each name: the
-/// model field above shows one of them too).
+/// model picker above shows one of them too).
 fn table_order(app: &mut NovaplotApp) -> Vec<String> {
     let mut rows: Vec<(String, f32)> = Vec::new();
     for (t, r) in texts(app) {
@@ -43,6 +43,16 @@ fn table_order(app: &mut NovaplotApp) -> Vec<String> {
     }
     rows.sort_by(|a, b| a.1.total_cmp(&b.1));
     rows.into_iter().map(|(n, _)| n).collect()
+}
+
+/// The header `name` of the table (the lowest text: the results above show AIC too).
+fn header(app: &mut NovaplotApp, name: &str) -> egui::Rect {
+    texts(app)
+        .into_iter()
+        .filter(|(t, _)| t == name)
+        .map(|(_, r)| r)
+        .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
+        .unwrap_or_else(|| panic!("no header {name}"))
 }
 
 /// The text `glyph` in the table row of `function`.
@@ -74,10 +84,10 @@ fn sort_by_aic_and_reverse() {
         .into_iter()
         .map(|r| w.rows[r].function.clone())
         .collect();
-    let aic = text_rect(&mut app, "AIC");
+    let aic = header(&mut app, "AIC");
     click_at(&mut app, aic.center(), 1);
     assert_eq!(table_order(&mut app), by_aic);
-    let aic = text_rect(&mut app, "AIC");
+    let aic = header(&mut app, "AIC");
     click_at(&mut app, aic.center(), 1);
     let mut reversed = by_aic.clone();
     reversed.reverse();
@@ -98,7 +108,7 @@ fn tick_a_row_to_show_it() {
     assert!(app.session.fit_workbench.as_ref().unwrap().shown.is_empty());
 }
 
-/// Duplicate on a row makes its settings the current request; the model field shows it.
+/// Duplicate on a row makes its settings the current request; the model picker shows it.
 #[test]
 fn duplicate_a_row() {
     let mut app = app_with_three_fits();
@@ -113,10 +123,8 @@ fn duplicate_a_row() {
     assert_eq!(w.request.x_range, Some((1.0, 9.0)));
     assert_eq!(w.current, Some(0));
     assert_eq!(w.rows.len(), 3, "nothing is fitted yet");
-    let model: Option<String> = app
-        .ctx
-        .data(|d| d.get_temp(egui::Id::new("fit_workbench_model")));
-    assert_eq!(model.as_deref(), Some("Gauss"));
+    let picker = fit_model_picker(&mut app);
+    assert!(picker.max.y < in_row(&mut app, "Gauss", IC_DUPLICATE).min.y);
 }
 
 /// Right-click a fitted curve → Copy fit parameters › As text puts the parameters with

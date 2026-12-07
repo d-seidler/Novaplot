@@ -18,6 +18,7 @@ fn bisquare_bound_and_simultaneous_prediction_band() {
     run_frame(&mut app, vec![]);
     command(&mut app, Cmd::FitWorkbench).unwrap();
     run_frame(&mut app, vec![]);
+    open_fit_options(&mut app);
     click(&mut app, "Off");
     click(&mut app, "Bisquare");
     let at = egui::pos2(

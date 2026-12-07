@@ -290,10 +290,7 @@ impl NovaplotApp {
             }
             FitEvent::Duplicate(row) => match self.session.workbench_duplicate(row) {
                 Ok(function) => {
-                    // The model field shows the request's function.
-                    self.ctx.data_mut(|d| {
-                        d.insert_temp(egui::Id::new("fit_workbench_model"), function.clone())
-                    });
+                    // The model picker shows the request's function by itself.
                     self.info(format!(
                         "The settings of this {function} fit are the current ones: change them and fit again."
                     ));

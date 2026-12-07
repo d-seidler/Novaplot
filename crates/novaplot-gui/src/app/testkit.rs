@@ -755,3 +755,71 @@ pub(crate) fn apply_move(s: &mut Session, a: DropAction) {
     s.move_plot(graph, layer, plot, to_graph, to_layer, to_index, copy)
         .unwrap();
 }
+
+// ------------------------------------------------------------------ fit workbench
+
+/// The model picker in the bar of the fit workbench: the topmost text naming its model
+/// (leftmost of a row, before the suggestions).
+pub(crate) fn fit_model_picker(app: &mut NovaplotApp) -> egui::Rect {
+    let w = app
+        .session
+        .fit_workbench
+        .as_ref()
+        .expect("the workbench is open");
+    let name =
+        novaplot_session::fit_workbench::fit_model(&app.session.project, &w.request.function)
+            .map_or_else(|| w.request.function.clone(), |m| m.name);
+    texts(app)
+        .into_iter()
+        .filter(|(t, _)| *t == name)
+        .map(|(_, r)| r)
+        .min_by(|a, b| {
+            (a.min.y.round(), a.min.x)
+                .partial_cmp(&(b.min.y.round(), b.min.x))
+                .unwrap()
+        })
+        .expect("the model picker")
+}
+
+/// Opens the model picker of the fit workbench and types `query` into its search field
+/// (which has the focus when it opens), leaving the list open.
+pub(crate) fn search_fit_models(app: &mut NovaplotApp, query: &str) {
+    let picker = fit_model_picker(app);
+    click_at(app, picker.center(), 1);
+    run_frame(app, vec![]);
+    type_text(app, query);
+}
+
+/// Picks the model `query` names in the fit workbench: opens the picker, types it and
+/// presses Enter (the exact id, else the first match).
+pub(crate) fn pick_fit_model(app: &mut NovaplotApp, query: &str) {
+    search_fit_models(app, query);
+    keys(app, egui::Key::Enter, egui::Modifiers::NONE);
+    run_frame(app, vec![]);
+}
+
+/// Opens "Fit options" in the side bar of the fit workbench, if it is closed.
+pub(crate) fn open_fit_options(app: &mut NovaplotApp) {
+    if find_text(app, |t| t == "Weights").is_some() {
+        return;
+    }
+    let header = find_text(app, |t| t.starts_with("Fit options")).expect("Fit options");
+    click_at(app, header.center(), 1);
+    run_frame(app, vec![]);
+}
+
+/// Scrolls the side bar of the fit workbench until `text` is drawn; returns where.
+pub(crate) fn scroll_fit_side_to(app: &mut NovaplotApp, text: &str) -> egui::Rect {
+    let at = find_text(app, |t| t == "Parameters")
+        .expect("the side bar")
+        .center();
+    for _ in 0..30 {
+        if let Some(r) = find_text(app, |t| t == text)
+            && r.max.y < SCREEN.y - 40.0
+        {
+            return r;
+        }
+        wheel_at(app, at, egui::vec2(0.0, -60.0), egui::Modifiers::NONE);
+    }
+    panic!("'{text}' is not drawn in the side bar")
+}

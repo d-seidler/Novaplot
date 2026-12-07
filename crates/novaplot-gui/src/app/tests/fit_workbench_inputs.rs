@@ -1,4 +1,4 @@
-//! The Data and Model panels of the fit workbench and auto fit (QOL-01, left side).
+//! The inputs of the fit workbench: the model picker, the fit options and auto fit (QOL-01).
 
 use super::*;
 use novaplot_session::jobs::{Apply, JobKind};
@@ -29,24 +29,6 @@ fn frames_until(app: &mut NovaplotApp, done: impl Fn(&NovaplotApp) -> bool) {
     }
 }
 
-/// The search field of the Model panel: the topmost text equal to the current model.
-fn model_field(app: &mut NovaplotApp) -> egui::Rect {
-    let function = app
-        .session
-        .fit_workbench
-        .as_ref()
-        .unwrap()
-        .request
-        .function
-        .clone();
-    texts(app)
-        .into_iter()
-        .filter(|(t, _)| *t == function)
-        .map(|(_, r)| r)
-        .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
-        .expect("the model field")
-}
-
 /// The texts in the row of the "Auto fit" checkbox, just right of it (Fit, Stop).
 fn auto_fit_row(app: &mut NovaplotApp) -> Vec<String> {
     let auto = text_rect(app, "Auto fit");
@@ -61,15 +43,12 @@ fn auto_fit_row(app: &mut NovaplotApp) -> Vec<String> {
         .collect()
 }
 
-/// Typing a category into the search field lists its models; clicking one makes it the
+/// Typing a category into the search field of the model picker lists its models; clicking one makes it the
 /// model of the request (without fitting) and shows its formula.
 #[test]
 fn search_and_pick_a_model() {
     let mut app = workbench_app();
-    let field = model_field(&mut app);
-    click_at(&mut app, field.center(), 1);
-    keys(&mut app, egui::Key::A, egui::Modifiers::COMMAND);
-    type_text(&mut app, "exponential");
+    search_fit_models(&mut app, "exponential");
     let item = text_rect(&mut app, "Exponential decay 1");
     assert!(
         find_text(&mut app, |t| t == "Lorentz").is_none(),
@@ -86,6 +65,9 @@ fn search_and_pick_a_model() {
     text_rect(&mut app, &format!("y = {formula}"));
 
     // Polynomial with degree 3 is the cubic.
+    let picker = fit_model_picker(&mut app);
+    click_at(&mut app, picker.center(), 1);
+    run_frame(&mut app, vec![]);
     let degree = text_rect(&mut app, "degree");
     let field = texts(&mut app)
         .into_iter()
@@ -120,6 +102,7 @@ fn change_the_x_range() {
         .points
         .clone()
         .unwrap();
+    open_fit_options(&mut app);
     let from_view = text_rect(&mut app, "From view");
     click_at(&mut app, from_view.center(), 1);
     run_frame(&mut app, vec![]);
@@ -173,12 +156,10 @@ fn auto_fit_adds_a_row_without_fit() {
     click_at(&mut app, auto.center(), 1);
     run_frame(&mut app, vec![]);
     assert!(app.session.fit_workbench.as_ref().unwrap().auto_fit);
-    assert!(auto_fit_row(&mut app).is_empty(), "no Fit button");
+    let row = auto_fit_row(&mut app);
+    assert!(row.is_empty(), "no Fit button: {row:?}");
 
-    let field = model_field(&mut app);
-    click_at(&mut app, field.center(), 1);
-    keys(&mut app, egui::Key::A, egui::Modifiers::COMMAND);
-    type_text(&mut app, "decay");
+    search_fit_models(&mut app, "decay");
     let item = text_rect(&mut app, "Exponential decay 1");
     click_at(&mut app, item.center(), 1);
     assert_eq!(

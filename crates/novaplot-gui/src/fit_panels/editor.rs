@@ -169,6 +169,11 @@ pub(crate) fn new_function(ctx: &egui::Context, project: &Project) {
 }
 
 /// Shows the editor while active. Cancel or a successful save returns to the fit panels.
+/// Whether the editor of a fit function is open (it then takes the whole workbench).
+pub(crate) fn is_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<FunctionEditor>(editor_id()).is_some())
+}
+
 pub(crate) fn show(
     ui: &mut Ui,
     project: &Project,

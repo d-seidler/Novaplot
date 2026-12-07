@@ -204,21 +204,42 @@ fn drag_speed((lo, hi): (f64, f64)) -> f64 {
     if s.is_finite() && s > 0.0 { s } else { 0.01 }
 }
 
-/// Draws the start values of the request and the parameters of the current row of `w`.
+/// Draws the start values, bounds and fixed parameters of the request of `w`, with the
+/// start sliders.
 pub fn show(ui: &mut Ui, project: &Project, w: &FitWorkbench) -> Option<FitEvent> {
     let event = constraint_grid(ui, project, w);
     let sliders = ui
         .collapsing("Start sliders", |ui| start_values(ui, project, w))
         .body_returned
         .flatten();
-    let event = event.or(sliders);
-    ui.separator();
+    event.or(sliders)
+}
+
+/// Draws the parameters of the current row of `w` (value ± standard error, relative error)
+/// and the goodness of fit, with Copy.
+pub fn results(ui: &mut Ui, w: &FitWorkbench) {
     let Some((row, t)) = w.current.and_then(|c| w.rows.get(c).map(|t| (c, t))) else {
         ui.label(RichText::new("Fit a model to see its results.").weak());
-        return event;
+        return;
     };
     if t.request.center_scale {
         ui.label(&t.formula);
+    }
+    if t.request.robust != novaplot_session::analysis::fit::RobustMode::Off {
+        ui.label(
+            RichText::new(format!(
+                "{} reweighted iterations ({}){}. Standard errors use the final weighted fit.",
+                t.result.robust_iterations,
+                t.request.robust.label(),
+                if t.result.robust_converged {
+                    ""
+                } else {
+                    "; robust iteration limit reached"
+                }
+            ))
+            .small()
+            .weak(),
+        );
     }
     egui::Grid::new("fit_params")
         .striped(true)
@@ -234,17 +255,6 @@ pub fn show(ui: &mut Ui, project: &Project, w: &FitWorkbench) -> Option<FitEvent
                     } else {
                         "Fitted value ± standard error."
                     });
-                if t.request.robust != novaplot_session::analysis::fit::RobustMode::Off {
-                    ui.label(format!(
-                        "{} iterations ({})",
-                        t.result.robust_iterations,
-                        t.request.robust.label()
-                    ));
-                    if !t.result.robust_converged {
-                        ui.label("Robust iteration limit reached.");
-                    }
-                    ui.label("Standard errors use the final weighted fit.");
-                }
                 ui.label(
                     RichText::new(format!("{} %", fmt(relative_error(p.value, p.std_error))))
                         .weak(),
@@ -252,9 +262,19 @@ pub fn show(ui: &mut Ui, project: &Project, w: &FitWorkbench) -> Option<FitEvent
                 .on_hover_text("Relative error: standard error / value.");
                 ui.end_row();
             }
-            for (name, v) in statistics(t) {
-                ui.label(name);
-                ui.label(fmt(v));
+        });
+    ui.add_space(4.0);
+    // Goodness of fit in two pairs per row.
+    let stats = statistics(t);
+    egui::Grid::new("fit_statistics")
+        .num_columns(4)
+        .spacing([12.0, 4.0])
+        .show(ui, |ui| {
+            for pair in stats.chunks(2) {
+                for (name, v) in pair {
+                    ui.label(RichText::new(*name).weak());
+                    ui.label(fmt(*v));
+                }
                 ui.end_row();
             }
         });
@@ -268,5 +288,4 @@ pub fn show(ui: &mut Ui, project: &Project, w: &FitWorkbench) -> Option<FitEvent
     {
         ui.ctx().copy_text(text);
     }
-    event
 }
