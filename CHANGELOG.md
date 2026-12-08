@@ -9,6 +9,8 @@ generated from this file, so add an entry with every user-visible change.
 - Note text scales with its frame when zooming the workspace in or out, including above 100%.
 - When undo or redo removes a folder, its canvas windows now show the nearest remaining parent folder, or the top level.
 - AI clients can take a screenshot of a second window that is shown (for example fullscreen in its own space) while the main window is covered or minimized.
+- Clicking a sheet tab of a workbook on the zoomed-out canvas switches to that sheet.
+- Graph windows on the canvas can be moved by dragging anywhere on the graph, not only the title bar, and snap to the windows around them.
 
 ## 0.1.1 (2026-12-07)
 

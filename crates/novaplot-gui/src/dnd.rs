@@ -335,10 +335,34 @@ pub fn start(ctx: &egui::Context, payload: Payload) {
     egui::DragAndDrop::set_payload(ctx, payload);
 }
 
+/// A drag source hit inside a scaled canvas frame, with its visible screen rectangle.
+#[derive(Clone)]
+pub(crate) struct ScaledHit {
+    /// Outgoing drag payload of the hit widget.
+    pub(crate) payload: Payload,
+    /// Visible screen rectangle of the widget, if it has a fixed hit box.
+    pub(crate) screen_rect: Option<Rect>,
+}
+
+/// Result of tracking a drag source under a scaled canvas frame cover.
+pub(crate) struct SourceOutcome {
+    /// Whether the pointer gesture belongs to a drag source (do not move the frame).
+    pub(crate) carrying: bool,
+    /// Payload whose source was plain-clicked without starting a drag, if any.
+    pub(crate) clicked: Option<Payload>,
+}
+
 #[derive(Clone)]
 struct ScaledSource {
+    to_screen: egui::emath::TSTransform,
     origin: Pos2,
-    payload: Option<Payload>,
+    hit: Option<ScaledHit>,
+}
+
+#[derive(Clone)]
+struct CarriedSource {
+    hit: ScaledHit,
+    dragged: bool,
 }
 
 fn scaled_source_id() -> Id {
@@ -357,8 +381,9 @@ pub(crate) fn begin_scaled_source(ctx: &egui::Context, to_screen: egui::emath::T
             d.insert_temp(
                 scaled_source_id(),
                 Some(ScaledSource {
+                    to_screen,
                     origin: to_screen.inverse() * origin,
-                    payload: None,
+                    hit: None,
                 }),
             );
         });
@@ -373,15 +398,18 @@ pub(crate) fn register_scaled_source(ui: &egui::Ui, rect: Rect, payload: impl Fn
         if let Some(source) = source
             && visible.contains(source.origin)
         {
-            source.payload = Some(payload());
+            source.hit = Some(ScaledHit {
+                payload: payload(),
+                screen_rect: Some((source.to_screen * visible).expand(0.5)),
+            });
         }
     });
 }
 
-/// Finishes drawing the workbook and returns the payload at the press origin.
-pub(crate) fn take_scaled_source(ctx: &egui::Context) -> Option<Payload> {
+/// Finishes drawing the workbook and returns the hit source at the press origin.
+pub(crate) fn take_scaled_source(ctx: &egui::Context) -> Option<ScaledHit> {
     ctx.data_mut(|d| d.remove_temp::<Option<ScaledSource>>(scaled_source_id()))??
-        .payload
+        .hit
 }
 
 /// Remembers an outgoing payload at the press position and starts it once the pointer drags.
@@ -390,30 +418,69 @@ pub(crate) fn follow_source(
     cover: &egui::Response,
     source: impl FnOnce() -> Option<Payload>,
 ) -> bool {
+    follow_scaled_source(cover, || {
+        source().map(|payload| ScaledHit {
+            payload,
+            screen_rect: None,
+        })
+    })
+    .carrying
+}
+
+/// Remembers an outgoing source at the press position, starts its drag once the pointer moves,
+/// and reports a plain click if the pointer is released on the source without dragging.
+pub(crate) fn follow_scaled_source(
+    cover: &egui::Response,
+    source: impl FnOnce() -> Option<ScaledHit>,
+) -> SourceOutcome {
     let ctx = &cover.ctx;
     let id = cover.id.with("carrying_payload");
     if cover.is_pointer_button_down_on()
         && ctx.input(|i| i.pointer.primary_pressed())
-        && let Some(payload) = source()
+        && let Some(hit) = source()
     {
-        ctx.data_mut(|d| d.insert_temp(id, Some(payload)));
+        ctx.data_mut(|d| {
+            d.insert_temp(
+                id,
+                Some(CarriedSource {
+                    hit,
+                    dragged: false,
+                }),
+            )
+        });
     }
+    let drag_started = cover.drag_started_by(egui::PointerButton::Primary);
     let finished = !ctx.input(|i| i.pointer.primary_down());
-    let payload = ctx.data_mut(|d| {
+    let carried = ctx.data_mut(|d| {
         if finished {
-            d.remove_temp::<Option<Payload>>(id)
+            d.remove_temp::<Option<CarriedSource>>(id).flatten()
         } else {
-            d.get_temp::<Option<Payload>>(id)
+            let entry = d.get_temp_mut_or_default::<Option<CarriedSource>>(id);
+            if let Some(c) = entry {
+                c.dragged |= drag_started;
+            }
+            entry.clone()
         }
-        .flatten()
     });
-    if let Some(payload) = payload {
-        if cover.drag_started_by(egui::PointerButton::Primary) {
-            start(ctx, payload);
-        }
-        true
-    } else {
-        false
+    let Some(mut carried) = carried else {
+        return SourceOutcome {
+            carrying: false,
+            clicked: None,
+        };
+    };
+    carried.dragged |= drag_started;
+    if drag_started {
+        start(ctx, carried.hit.payload.clone());
+    }
+    let on_source = carried.hit.screen_rect.is_none_or(|r| {
+        ctx.input(|i| i.pointer.interact_pos())
+            .is_some_and(|p| r.contains(p))
+    });
+    let clicked = (finished && !carried.dragged && cover.clicked() && on_source)
+        .then_some(carried.hit.payload);
+    SourceOutcome {
+        carrying: true,
+        clicked,
     }
 }
 

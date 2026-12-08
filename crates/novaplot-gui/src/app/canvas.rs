@@ -37,7 +37,8 @@
 //! with guides drawn while it holds (see `canvas_snap`; Alt or the preference turns it off).
 //!
 //! The canvas arranges; graphs are edited in detail mode (see `canvas_mode`): a graph in a
-//! normal frame is view-only, a click on it selects the frame. Workbooks and notes stay
+//! normal frame is view-only, a click on it selects the frame, and dragging its body moves
+//! the frame unless a plot is picked up. Workbooks and notes stay
 //! editable in their frames. A double-click anywhere on a frame maximises it (with several
 //! selected, all of them); maximised frames share the view as tiles (see `canvas_tiles`).
 
@@ -138,9 +139,9 @@ pub(super) struct CanvasState {
     /// as the pointer moved it, before snapping). Its snapped rectangle is stored in the
     /// project when the drag ends.
     pub(super) drag: Option<(DocId, egui::Rect)>,
-    /// A press on a normal frame's title or resize grip. Raise it after a possible
-    /// geometry edit so the edit's snapshot includes the original stacking order.
-    pending_raise: Option<DocId>,
+    /// A press on a normal frame's title, view-only graph body or resize grip. Raise it after
+    /// a possible geometry edit so the edit's snapshot includes the original stacking order.
+    pub(super) pending_raise: Option<DocId>,
     /// The frame of `drag` snapped to the other frames (see `canvas_snap`), or for a group
     /// drag their bounding box; `None` while it does not snap.
     pub(super) snap: Option<Snapped>,
@@ -1100,8 +1101,26 @@ impl Viewer<'_> {
                 self.restore_content_view(tab, kept);
                 self.actions.truncate(before);
             }
-            if view_only && interactive && !passive {
-                self.view_only_body(ui, fid, body, id);
+            if view_only
+                && interactive
+                && !passive
+                && let Tab::Graph(graph) = tab
+            {
+                self.view_only_body(
+                    ui,
+                    fid,
+                    canvas_mode::GraphBody {
+                        id,
+                        graph,
+                        rect,
+                        body,
+                        ui_to_screen,
+                        per_point,
+                        front,
+                        group,
+                        fitting,
+                    },
+                );
             }
             self.unscale_contents(tab, own);
             if !interactive && !fitting && !link_target {
@@ -1117,16 +1136,27 @@ impl Viewer<'_> {
                             (body, zoom, overview),
                             ui_to_screen.inverse() * ctx.input(|i| i.pointer.press_origin())?,
                         )
+                        .map(|payload| dnd::ScaledHit {
+                            payload,
+                            screen_rect: None,
+                        })
                     } else {
                         None
                     }
                 };
-                let carrying = dnd::follow_source(&cover, || {
+                let outcome = dnd::follow_scaled_source(&cover, || {
                     (!passive)
                         .then(|| sheet_source.or_else(plot_source))
                         .flatten()
                 });
-                if state == FrameState::Normal && !carrying {
+                if !passive
+                    && !maximise
+                    && let (Tab::Workbook(i), Some(Payload::Sheet(j))) = (tab, outcome.clicked)
+                    && j != i
+                {
+                    self.actions.push(Action::SwitchSheet(i, j));
+                }
+                if state == FrameState::Normal && !outcome.carrying {
                     if group {
                         self.follow_group_drag(id, &cover, per_point);
                     } else {
@@ -1342,7 +1372,7 @@ impl Viewer<'_> {
     /// drag) into the new one, which snaps to the other frames as `kind` says. The frame is
     /// drawn at the new rectangle while the drag lasts; when it ends, the rectangle goes to
     /// the project.
-    fn follow_drag(
+    pub(super) fn follow_drag(
         &mut self,
         id: DocId,
         rect: egui::Rect,
@@ -1361,7 +1391,7 @@ impl Viewer<'_> {
                 .snap_on(&resp.ctx)
                 .then(|| {
                     let others = self.snap_targets(&[id]);
-                    snap(raw, kind, &others, SNAP_TOLERANCE * per_point)
+                    snap(raw, kind, &others, self.snap_tolerance())
                 })
                 .filter(|s| !s.guides.is_empty());
         }
@@ -1374,6 +1404,12 @@ impl Viewer<'_> {
             self.actions
                 .push(Action::MoveFrames(vec![(id, from_rect(r))]));
         }
+    }
+
+    /// Snap distance in canvas units: [`SNAP_TOLERANCE`] screen points at the folder's zoom.
+    fn snap_tolerance(&self) -> f32 {
+        let zoom = self.canvas.views.get(self.folder).map_or(1.0, |v| v.zoom);
+        SNAP_TOLERANCE / zoom
     }
 
     /// Whether a dragged frame snaps now: the preference is on and Alt/Option is not held.
@@ -1417,7 +1453,7 @@ impl Viewer<'_> {
     /// Follows a drag on a part of frame `id`, one of several selected frames: all selected
     /// normal frames of the folder are drawn moved while the drag lasts; when it ends, they
     /// go to their new places together (`per_point` canvas units per point of the drag).
-    fn follow_group_drag(&mut self, id: DocId, resp: &egui::Response, per_point: f32) {
+    pub(super) fn follow_group_drag(&mut self, id: DocId, resp: &egui::Response, per_point: f32) {
         if resp.dragged() {
             let so_far = match self.canvas.group_drag {
                 Some((d, by)) if d == id => by,
@@ -1433,16 +1469,10 @@ impl Viewer<'_> {
                 .filter(|f| f.state == FrameState::Normal)
                 .map(|f| to_rect(f.rect).translate(by))
                 .reduce(|a, b| a.union(b));
+            let tol = self.snap_tolerance();
             self.canvas.snap = bounds
                 .filter(|_| self.snap_on(&resp.ctx))
-                .map(|b| {
-                    snap(
-                        b,
-                        SnapKind::Move,
-                        &self.snap_targets(&moved),
-                        SNAP_TOLERANCE * per_point,
-                    )
-                })
+                .map(|b| snap(b, SnapKind::Move, &self.snap_targets(&moved), tol))
                 .filter(|s| !s.guides.is_empty());
             self.canvas.group_snap = match (&self.canvas.snap, bounds) {
                 (Some(s), Some(b)) => s.rect.min - b.min,
