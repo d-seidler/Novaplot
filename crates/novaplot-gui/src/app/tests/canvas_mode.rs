@@ -68,17 +68,21 @@ fn graph_frames_are_view_only_on_the_canvas() {
     assert_eq!(app.canvas.selected, vec![graph], "the frame is selected");
     assert_eq!(app.canvas.focused, Some(graph));
 
-    // A drag on the body neither moves the frame nor pans the graph.
+    // A drag on the body moves the frame without panning the graph or selecting a part.
     let rect = frame_of(&app, Tab::Graph(0)).rect;
     let pan = app.views.get(&0).map(|v| v.pan);
     idle(&mut app, 30);
-    pointer_drag(&mut app, at, at + egui::vec2(60.0, 40.0));
-    assert_eq!(frame_of(&app, Tab::Graph(0)).rect, rect);
+    let moved_at = at + egui::vec2(60.0, 40.0);
+    pointer_drag(&mut app, at, moved_at);
+    assert_eq!(
+        frame_of(&app, Tab::Graph(0)).rect,
+        [rect[0] + 60, rect[1] + 40, rect[2], rect[3]]
+    );
     assert_eq!(app.views.get(&0).map(|v| v.pan), pan);
     assert!(no_part_selected(&app));
 
     idle(&mut app, 30);
-    click_at(&mut app, at, 2);
+    click_at(&mut app, moved_at, 2);
     run_frame(&mut app, vec![]);
     assert_eq!(frame_of(&app, Tab::Graph(0)).state, FrameState::Maximized);
     assert!(!app.canvas_mode(), "a maximised frame is detail mode");
