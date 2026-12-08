@@ -3,7 +3,9 @@
 All notable changes are listed here. The in-app help ("What's new") and `docs/HELP.md` are
 generated from this file, so add an entry with every user-visible change.
 
-## Unreleased
+## 0.1.2 (2026-12-08)
+
+Fixes from the first tester reports: canvas windows, notes and multi-window screenshots.
 
 ### Fixed
 - Note text scales with its frame when zooming the workspace in or out, including above 100%.
