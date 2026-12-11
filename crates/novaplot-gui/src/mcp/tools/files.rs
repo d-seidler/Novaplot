@@ -144,11 +144,17 @@ pub(super) fn call(host: &mut dyn Host, name: &str, args: &Json) -> Result<Optio
             let mat = novaplot_session::mat_options(args)?;
             let win = host.resolve_window(args.get("window"))?;
             in_window(host, win, |h| {
-                let (_, _, msg) = if novaplot_session::is_mat(&path) {
-                    h.session().import_mat_with(&path, &mat, plot)?
-                } else {
-                    h.session().import_file_with(&path, &options, plot)?
-                };
+                let workbook_name = args
+                    .get("name")
+                    .map(|_| arg_str(args, "name"))
+                    .transpose()?;
+                let (_, _, msg) = h.session().import_single_file_with(
+                    &path,
+                    &options,
+                    &mat,
+                    plot,
+                    workbook_name,
+                )?;
                 h.on_tool_call(name, &msg);
                 Ok(msg)
             })?
@@ -163,6 +169,13 @@ pub(super) fn call(host: &mut dyn Host, name: &str, args: &Json) -> Result<Optio
                 Some(v) => return Err(format!("'paths' must be an array of paths, got {v}.")),
                 None => vec![path_arg(args)?],
             };
+            if paths.is_empty() {
+                return Err("No files to import.".into());
+            }
+            let workbook_name = args
+                .get("name")
+                .map(|_| arg_str(args, "name"))
+                .transpose()?;
             for p in &paths {
                 check_access(host, p, Access::Read)?;
             }
@@ -220,13 +233,16 @@ pub(super) fn call(host: &mut dyn Host, name: &str, args: &Json) -> Result<Optio
                     (None, None) => None,
                 };
                 let out = match target {
-                    Some(t) => s.import_into(&paths, &|_| csv.clone(), &settings, &t)?,
-                    None => s.import_files_with(
+                    Some(t) => {
+                        s.import_into_named(&paths, &|_| csv.clone(), &settings, &t, workbook_name)?
+                    }
+                    None => s.import_files_named(
                         &paths,
                         &|_| csv.clone(),
                         &settings.mat,
                         settings.plot,
                         settings.layout,
+                        workbook_name,
                     )?,
                 };
                 if flag(args, "remember") {

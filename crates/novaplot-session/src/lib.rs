@@ -1007,8 +1007,11 @@ impl Session {
     /// `Sheet (2)`, … if taken; no `!` in `Sheet`). Other names with `[` or `]`, empty names
     /// and names in use
     /// get the next free name `BookN`.
-    pub fn add_workbook(&mut self, wb: Workbook) -> usize {
+    pub fn add_workbook(&mut self, mut wb: Workbook) -> usize {
         let _ = self.transact("New workbook", None, |s| {
+            if let Some(id) = s.project.replace_placeholder(s.history.starter, Some(&wb)) {
+                wb.doc.id = id;
+            }
             s.insert_workbook(wb);
             Ok(())
         });
@@ -1154,6 +1157,16 @@ impl Session {
         tables: Vec<novaplot_io::Imported>,
         plot: bool,
     ) -> OpResult<(usize, Option<usize>, String)> {
+        self.insert_imported_named(path, tables, plot, None)
+    }
+
+    fn insert_imported_named(
+        &mut self,
+        path: &std::path::Path,
+        tables: Vec<novaplot_io::Imported>,
+        plot: bool,
+        name: Option<&str>,
+    ) -> OpResult<(usize, Option<usize>, String)> {
         if tables.is_empty() {
             return Err(format!("{} contains no data.", path.display()));
         }
@@ -1164,21 +1177,22 @@ impl Session {
             .file_stem()
             .map_or_else(String::new, |f| f.to_string_lossy().into_owned());
         let multi = tables.len() > 1;
-        let mut book_name = if multi { stem } else { tables[0].name.clone() };
-        let taken = |s: &Self, n: &str| s.project.workbooks.iter().any(|w| w.book_name() == n);
-        if book_name.is_empty() || book_name.contains(['[', ']']) {
-            book_name = self.project.unique_book_name();
-        } else if taken(self, &book_name) {
-            // A second file of the same name: sensor, sensor2, sensor3, …
-            let base = book_name.clone();
-            book_name = (2..)
-                .map(|k| format!("{base}{k}"))
-                .find(|n| !taken(self, n))
-                .expect("a free name");
-        }
         let label = format!("Import {file}");
         let (book, graph, parts, warnings) = self.transact(&label, None, |s| {
-            s.insert_tables(path, tables, &book_name, plot)
+            let id = s.project.replace_placeholder(s.history.starter, None);
+            let base = if multi { &stem } else { &tables[0].name };
+            let book_name = if let Some(name) = name {
+                s.project.import_book_name(name)
+            } else if base.is_empty() || base.contains(['[', ']']) {
+                s.project.unique_book_name()
+            } else {
+                // Preserve the single-file sequence: sensor, sensor2, sensor3, …
+                std::iter::once(base.clone())
+                    .chain((2..).map(|k| format!("{base}{k}")))
+                    .find(|n| !s.project.workbooks.iter().any(|w| w.book_name() == n))
+                    .expect("a free name")
+            };
+            s.insert_tables(path, tables, &book_name, plot, id)
         })?;
         if let Some(g) = graph {
             self.activate_graph(g);
@@ -1205,6 +1219,7 @@ impl Session {
         tables: Vec<novaplot_io::Imported>,
         book_name: &str,
         plot: bool,
+        mut replacement_id: Option<DocId>,
     ) -> OpResult<(usize, Option<usize>, Vec<String>, Vec<String>)> {
         let multi = tables.len() > 1;
         let stem = path
@@ -1246,7 +1261,10 @@ impl Session {
             };
             self.insert_workbook(Workbook {
                 view: Default::default(),
-                doc: Default::default(),
+                doc: novaplot_core::DocInfo {
+                    id: replacement_id.take().unwrap_or_default(),
+                    ..Default::default()
+                },
                 name,
                 columns: imp.columns,
                 metadata,
@@ -1423,6 +1441,7 @@ impl Session {
                     s.project.workbooks.push(empty_workbook("Book1"));
                     Ok(())
                 })?;
+                self.history.starter = Some(self.project.workbooks[0].doc.id);
                 self.active_graph = None;
                 self.active_book = Some(0);
                 self.selection = ObjectPath::root();

@@ -2015,6 +2015,8 @@ Options of the process capability analysis (Cp, Cpk, Pp, Ppk, Cpm).
 Fixes from the first tester reports: canvas windows, notes and multi-window screenshots.
 
 ### Fixed
+- Importing several files names the workbook after the words their file names share, or their common folder. The AI tool `import_file` also accepts a workbook `name` for one or more files.
+- The first import or workbook creation replaces an untouched, unused starter Book1. Undo restores it.
 - Note text scales with its frame when zooming the workspace in or out, including above 100%.
 - When undo or redo removes a folder, its canvas windows now show the nearest remaining parent folder, or the top level.
 - AI clients can take a screenshot of a second window that is shown (for example fullscreen in its own space) while the main window is covered or minimized.

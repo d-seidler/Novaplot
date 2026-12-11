@@ -649,6 +649,31 @@ fn file_tools_respect_folder_limits() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Issue #7: the explicit workbook name applies to one file and to several files.
+#[test]
+fn import_file_accepts_a_workbook_name() {
+    let dir = temp_folder("import-name");
+    let a = dir.join("a.csv");
+    let b = dir.join("b.csv");
+    for path in [&a, &b] {
+        std::fs::write(path, "x,y\n1,2\n").unwrap();
+    }
+    for args in [
+        json!({ "path": a, "name": "Foo" }),
+        json!({ "paths": [a,b], "name": "Foo" }),
+        json!({ "paths": [a,b], "folder": "Sample", "layout": "columns", "name": "Foo" }),
+    ] {
+        let mut h = Headless(Session::new(Project::empty()));
+        h.0.execute("file.new").unwrap();
+        let (error, message) = tool(&mut h, "import_file", args.clone());
+        assert!(!error && message.contains("Foo"), "{message}");
+        let book = &h.0.project.workbooks[0];
+        assert_eq!(book.name, "Foo");
+        assert_eq!(book.doc.folder, args["folder"].as_str().unwrap_or(""));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// QOL-10/QOL-11: import_file takes several files (one workbook, a column block each), a
 /// plot type for a new graph and a named import filter saved by the user.
 #[test]

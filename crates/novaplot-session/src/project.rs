@@ -68,6 +68,14 @@ pub fn sheet_address(book: &str, sheet: &str) -> String {
 }
 
 impl Workbook {
+    fn is_starter_sheet(&self) -> bool {
+        let mut blank = crate::empty_workbook("Book1");
+        // IDs and canvas placement are assigned automatically to untouched sheets.
+        blank.doc.id = self.doc.id;
+        blank.doc.frame = self.doc.frame;
+        self == &blank
+    }
+
     /// The workbook this sheet belongs to.
     pub fn book_name(&self) -> &str {
         split_sheet(&self.name).0
@@ -395,6 +403,87 @@ impl Project {
     pub fn unique_book_name(&self) -> String {
         unique_name("Book", self.workbooks.iter().map(|w| w.name.as_str()))
     }
+
+    pub(crate) fn import_book_name(&self, base: &str) -> String {
+        let base = base.replace(['[', ']', '!'], "");
+        if base.trim().is_empty() {
+            return self.unique_book_name();
+        }
+        let names = self.workbooks.iter().map(Workbook::book_name);
+        if names.clone().any(|name| name == base) {
+            unique_name(&base, names)
+        } else {
+            base
+        }
+    }
+
+    /// Removes the unused starter sheet and reserves a distinct ID for its replacement.
+    pub(crate) fn replace_placeholder(
+        &mut self,
+        starter: Option<crate::DocId>,
+        incoming: Option<&Workbook>,
+    ) -> Option<crate::DocId> {
+        let starter = starter?;
+        if self.workbooks.len() != 1 {
+            return None;
+        }
+        let book = &self.workbooks[0];
+        if book.doc.id != starter
+            || !book.is_starter_sheet()
+            || self.graphs.iter().flat_map(|g| &g.layers).any(|layer| {
+                layer.plots.iter().any(|plot| {
+                    [
+                        &plot.source,
+                        &plot.x_source,
+                        &plot.errors.source,
+                        &plot.labels.source,
+                    ]
+                    .iter()
+                    .any(|source| self.source_index(source) == Some(0))
+                }) || layer
+                    .axes
+                    .all()
+                    .iter()
+                    .flat_map(|axis| &axis.labels.table)
+                    .any(|row| self.source_index(&row.book) == Some(0))
+            })
+            || self.groupings.iter().any(|g| g.sheet == book.name)
+            || self.notes.iter().any(|note| {
+                crate::note_links(&note.text)
+                    .iter()
+                    .any(|link| self.find_by_name(link) == Some(crate::DocRef::Sheet(0)))
+            })
+            || self
+                .operations
+                .iter()
+                .any(|r| r.inputs.sheet == book.doc.id || r.output_sheets.contains(&book.doc.id))
+        {
+            return None;
+        }
+        if let Some(new) = incoming {
+            // A new sheet or a formula in the new workbook can itself use the starter.
+            if (!new.is_first_sheet() && new.book_name() == book.name)
+                || new
+                    .columns
+                    .iter()
+                    .filter_map(|c| c.meta.formula.as_deref())
+                    .filter_map(|f| novaplot_expr::parse(f).ok())
+                    .any(|expr| {
+                        expr.column_refs()
+                            .iter()
+                            .any(|r| r.book.as_deref() == Some(&book.name))
+                    })
+            {
+                return None;
+            }
+        }
+        let id = (1..)
+            .map(crate::DocId)
+            .find(|id| self.find(*id).is_none())
+            .expect("a free document ID");
+        self.workbooks.remove(0);
+        Some(id)
+    }
 }
 
 pub(crate) fn unique_name<'a>(
@@ -419,6 +508,7 @@ struct Step {
     entry: HistoryEntry,
     project: Option<Project>,
     project_state: u64,
+    starter: Option<crate::DocId>,
     fit: Option<crate::fit_handles::WorkbenchEdit>,
     view: Option<View>,
     /// Defaults on the side opposite the stored project, for frames that reappear.
@@ -432,6 +522,8 @@ pub struct History {
     redo: Vec<Step>,
     state: u64,
     pub(crate) project_state: u64,
+    /// Identity of the never-edited starter on this side of the undo step.
+    pub(crate) starter: Option<crate::DocId>,
     /// Identity of the last successful save. Recovery and templates have no saved state.
     pub(crate) saved_state: Option<u64>,
     generation: u64,
@@ -455,6 +547,7 @@ impl Default for History {
             redo: Vec::new(),
             state,
             project_state: state,
+            starter: None,
             saved_state: Some(state),
             generation: 0,
             actor: HistoryActor::default(),
@@ -628,10 +721,15 @@ impl History {
         merge_key: Option<&str>,
         view: View,
     ) {
+        let starter = self.starter.filter(|&id| {
+            before.workbooks.same_versions(&after.workbooks)
+                || after.sheet(id).is_some_and(Workbook::is_starter_sheet)
+        });
         if !self.merges(label, merge_key, Some(after)) {
             self.push(Some(before), Some(after), label, merge_key, Some(view));
         }
         if self.group_edit.is_none() {
+            self.starter = starter;
             self.reconcile(after, true);
         }
     }
@@ -736,6 +834,7 @@ impl History {
             entry,
             project: before,
             project_state,
+            starter: self.starter,
             fit: None,
             view,
             opposite_defaults,
@@ -811,6 +910,7 @@ impl History {
         let defaults = stored.open_frame_defaults(project, true);
         std::mem::swap(project, stored);
         std::mem::swap(&mut self.project_state, &mut step.project_state);
+        std::mem::swap(&mut self.starter, &mut step.starter);
         project.keep_navigation_from(stored);
         stored.restore_open_defaults(&step.opposite_defaults);
         step.opposite_defaults = defaults;

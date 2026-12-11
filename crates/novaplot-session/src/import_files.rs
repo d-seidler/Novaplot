@@ -337,6 +337,45 @@ fn stem(path: &Path) -> String {
         .map_or_else(String::new, |f| f.to_string_lossy().into_owned())
 }
 
+/// Shared whole words of the successfully read stems, or their nearest common directory.
+fn shared_file_name(paths: &[&Path]) -> String {
+    let stems: Vec<_> = paths.iter().map(|p| stem(p)).collect();
+    let mut prefix = stems[0].as_str();
+    for other in &stems[1..] {
+        let len = prefix
+            .chars()
+            .zip(other.chars())
+            .take_while(|(a, b)| a == b)
+            .map(|(c, _)| c.len_utf8())
+            .sum();
+        prefix = &prefix[..len];
+    }
+    let separators = [' ', '-', '_', '.'];
+    // A spaced dash explicitly separates a title from a suffix, even in "X - 1".
+    let titled = prefix.contains(" - ");
+    if !stems
+        .iter()
+        .all(|s| s.len() == prefix.len() || s[prefix.len()..].starts_with(separators))
+    {
+        prefix = &prefix[..prefix.rfind(separators).unwrap_or(0)];
+    }
+    let clean = prefix.replace(['[', ']', '!'], "");
+    let name = clean.trim_end_matches(separators);
+    if name.chars().count() >= 2 || (titled && !name.is_empty()) {
+        return name.to_owned();
+    }
+    paths[0]
+        .ancestors()
+        .skip(1)
+        .find(|dir| {
+            paths
+                .iter()
+                .all(|p| p.parent().is_some_and(|parent| parent.starts_with(dir)))
+        })
+        .and_then(Path::file_name)
+        .map_or_else(String::new, |dir| dir.to_string_lossy().into_owned())
+}
+
 /// Sets the long name of the Y columns of `columns` to `name` (the file name): one Y column
 /// gets it alone, several get `name: long name`, so a legend tells them apart.
 fn name_y_columns(columns: &mut [novaplot_data::Column], name: &str) {
@@ -379,6 +418,19 @@ impl Session {
         self.import_files_with(paths, options, &MatImportOptions::default(), plot, layout)
     }
 
+    /// Imports one file with its format options and an optional workbook name.
+    pub fn import_single_file_with(
+        &mut self,
+        path: &Path,
+        csv: &CsvOptions,
+        mat: &MatImportOptions,
+        plot: bool,
+        name: Option<&str>,
+    ) -> OpResult<(usize, Option<usize>, String)> {
+        let tables = read_tables(path, csv, mat).map_err(|e| e.to_string())?;
+        self.insert_imported_named(path, tables, plot, name)
+    }
+
     /// [`import_files`](Self::import_files) that reads MAT-files with `mat` (the chosen
     /// variables and X columns, see [`novaplot_io::matfile::read_mat_with`]).
     pub fn import_files_with(
@@ -388,6 +440,19 @@ impl Session {
         mat: &MatImportOptions,
         plot: PlotAfterImport,
         layout: MultiFileLayout,
+    ) -> OpResult<ImportedFiles> {
+        self.import_files_named(paths, options, mat, plot, layout, None)
+    }
+
+    /// Like [`import_files_with`](Self::import_files_with) with an optional workbook name.
+    pub fn import_files_named(
+        &mut self,
+        paths: &[PathBuf],
+        options: &dyn Fn(&Path) -> CsvOptions,
+        mat: &MatImportOptions,
+        plot: PlotAfterImport,
+        layout: MultiFileLayout,
+        name: Option<&str>,
     ) -> OpResult<ImportedFiles> {
         if paths.is_empty() {
             return Err("No files to import.".into());
@@ -401,15 +466,12 @@ impl Session {
         };
         self.group(&label, |s| {
             let (sheets, mut message) = if let [path] = paths {
-                let (sheet, _, msg) = if is_mat(path) {
-                    s.import_mat_with(path, mat, false)?
-                } else {
-                    s.import_file_with(path, &options(path), false)?
-                };
+                let (sheet, _, msg) =
+                    s.import_single_file_with(path, &options(path), mat, false, name)?;
                 (s.project.sheets_of(sheet), msg)
             } else {
                 s.transact(&label, None, |s| {
-                    s.insert_files(paths, options, mat, layout)
+                    s.insert_files(paths, options, mat, layout, name)
                 })?
             };
             let graph = match plot.kind() {
@@ -455,12 +517,17 @@ impl Session {
         options: &dyn Fn(&Path) -> CsvOptions,
         mat: &MatImportOptions,
         layout: MultiFileLayout,
+        name: Option<&str>,
     ) -> OpResult<(Vec<usize>, String)> {
         let (mut read, failed) = read_all(paths, options, mat);
         if read.is_empty() {
             return Err(failed.join(" "));
         }
-        let book = self.project.unique_book_name();
+        let mut replacement_id = self.project.replace_placeholder(self.history.starter, None);
+        let base = name.map(str::to_owned).unwrap_or_else(|| {
+            shared_file_name(&read.iter().map(|(p, _)| p.as_path()).collect::<Vec<_>>())
+        });
+        let book = self.project.import_book_name(&base);
         let first = self.project.workbooks.len();
         let mut warnings = Vec::new();
         // (sheet name, columns, metadata) of every new sheet.
@@ -512,7 +579,10 @@ impl Session {
             };
             self.insert_workbook(Workbook {
                 view: Default::default(),
-                doc: Default::default(),
+                doc: novaplot_core::DocInfo {
+                    id: replacement_id.take().unwrap_or_default(),
+                    ..Default::default()
+                },
                 name,
                 columns,
                 metadata,
@@ -551,6 +621,18 @@ impl Session {
         settings: &ImportSettings,
         target: &ImportTarget,
     ) -> OpResult<ImportedFiles> {
+        self.import_into_named(paths, options, settings, target, None)
+    }
+
+    /// Imports into a target with an optional workbook name when creating a workbook.
+    pub fn import_into_named(
+        &mut self,
+        paths: &[PathBuf],
+        options: &dyn Fn(&Path) -> CsvOptions,
+        settings: &ImportSettings,
+        target: &ImportTarget,
+        name: Option<&str>,
+    ) -> OpResult<ImportedFiles> {
         if paths.is_empty() {
             return Err("No files to import.".into());
         }
@@ -564,12 +646,13 @@ impl Session {
             ImportTarget::Folder(folder) => {
                 let folder = novaplot_core::doc::normalize_folder(folder);
                 self.group("Import into folder", |s| {
-                    let mut out = s.import_files_with(
+                    let mut out = s.import_files_named(
                         paths,
                         options,
                         &settings.mat,
                         settings.plot,
                         settings.layout,
+                        name,
                     )?;
                     s.project.assign_ids();
                     let docs: Vec<_> = out

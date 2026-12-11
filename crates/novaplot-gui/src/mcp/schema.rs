@@ -583,6 +583,7 @@ pub fn tool_list(with_screenshot: bool) -> Vec<Json> {
             mat_option_props(import_option_props(json!({
                 "path": { "type": "string", "description": "Absolute path of the file (or use paths)" },
                 "paths": { "type": "array", "items": { "type": "string" }, "description": "Absolute paths of several files, imported into one workbook" },
+                "name": { "type": "string", "description": "Name for the new workbook, made unique if already in use. Defaults to the file name for one file or the shared file stem prefix or folder for several files." },
                 "plot": { "description": "true/false (default false), or the plot type of a new graph: none, line, scatter, line_symbol" },
                 "layout": { "type": "string", "enum": ["sheets", "columns"], "description": "Several files: one sheet per file (default) or one column block per file" },
                 "filter": { "type": "string", "description": "Name of a saved import filter whose options are used" },
